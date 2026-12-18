@@ -60,6 +60,7 @@ class DonationResponse(BaseModel):
 
     id: str
     created_at: UTCDateTime
+    updated_at: UTCDateTime
     status: DonationStatus
     donor_name: str
     donor_type: DonorType
