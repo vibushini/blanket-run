@@ -50,11 +50,11 @@ const QUICK_NAV_ITEMS: readonly QuickNavLinkItem[] = [
   {
     title: 'Distribution Tracking',
     description:
-      'Planned dispatch and delivery milestone tracker (dispatch not active).',
+      'Allocate verified inventory from accepted recommendations and track dispatch and delivery.',
     to: '/coordinator/distributions',
     icon: Truck,
-    statusLabel: 'Scaffold • Upcoming',
-    statusVariant: 'neutral',
+    statusLabel: 'Active • Local Demo',
+    statusVariant: 'info',
   },
 ]
 
@@ -66,10 +66,8 @@ export function QuickNavigation() {
           Quick Navigation
         </h2>
         <p className="text-xs text-muted sm:text-sm">
-          Navigate to other coordinator workspace sections. Overview, Relief
-          Requests, Donations &amp; Inventory, and AI Recommendations run on
-          browser-local demo data; Distribution Tracking remains an upcoming
-          scaffold.
+          Navigate across all active coordinator workspace modules running on
+          browser-local demonstration storage.
         </p>
       </div>
 

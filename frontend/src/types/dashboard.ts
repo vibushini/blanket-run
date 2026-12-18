@@ -9,12 +9,16 @@ import type { ReliefRequest, ResourceItemType, UrgencyLevel } from './relief'
 
 export interface DashboardKpis {
   activeReliefRequests: number
+  allocatedReliefRequests: number
   totalStoredRequests: number
   peopleRepresented: number
   totalRequestedQuantity: number
   activeDonationPledges: number
   totalStoredDonations: number
   totalPledgedQuantity: number
+  allocatedUnits: number
+  dispatchedUnits: number
+  deliveredUnits: number
   highAndCriticalRequests: number
 }
 

@@ -1,3 +1,4 @@
+import type { Distribution } from '../types/distribution'
 import type {
   AiRecommendation,
   RecommendationBatchResult,
@@ -21,6 +22,7 @@ import {
   matchRequestAgainstPool,
   sortRequestsForMatching,
 } from '../utils/recommendationEngine'
+import { readStoredDistributionsStrict } from './distributionStorage'
 import { donationService } from './donationService'
 import type { DonationService } from './donationService'
 import { reliefService } from './reliefService'
@@ -286,29 +288,36 @@ function delay(ms: number): Promise<void> {
 export function createRecommendationService(
   reliefSvc: ReliefService = reliefService,
   donationSvc: DonationService = donationService,
+  getDistributions: () => Promise<Distribution[]> | Distribution[] = readStoredDistributionsStrict,
 ): RecommendationService {
   async function loadCurrentSources() {
-    const [requests, donations] = await Promise.all([
+    const [requests, donations, distributions] = await Promise.all([
       reliefSvc.getReliefRequests(),
       donationSvc.getDonations(),
+      Promise.resolve(getDistributions()),
     ])
-    return { requests, donations }
+    return { requests, donations, distributions }
   }
 
   function enrichWithLiveConsistency(
     recommendations: readonly AiRecommendation[],
     requests: readonly ReliefRequest[],
     donations: Awaited<ReturnType<DonationService['getDonations']>>,
+    distributions: readonly Distribution[],
   ): AiRecommendation[] {
     return recommendations.map((rec) => {
-      const check = evaluateRecommendationConsistency(rec, requests, donations)
-      if (!check.isStale) {
-        return { ...rec, is_stale: false, stale_reason: undefined }
-      }
+      const check = evaluateRecommendationConsistency(
+        rec,
+        requests,
+        donations,
+        distributions,
+      )
       return {
         ...rec,
-        is_stale: true,
+        is_stale: check.isStale,
         stale_reason: check.staleReason,
+        linked_distribution_id: check.linkedDistribution?.id,
+        linked_distribution_status: check.linkedDistribution?.status,
       }
     })
   }
@@ -317,12 +326,13 @@ export function createRecommendationService(
     async getRecommendations(): Promise<RecommendationBatchResult> {
       await delay(80)
       const envelope = readStoredEnvelope()
-      const { requests, donations } = await loadCurrentSources()
+      const { requests, donations, distributions } = await loadCurrentSources()
 
       const enriched = enrichWithLiveConsistency(
         envelope.recommendations,
         requests,
         donations,
+        distributions,
       )
 
       return {
@@ -336,10 +346,12 @@ export function createRecommendationService(
     async generateRecommendations(): Promise<RecommendationBatchResult> {
       await delay(140)
       const envelope = readStoredEnvelope()
-      const { requests, donations } = await loadCurrentSources()
+      const { requests, donations, distributions } = await loadCurrentSources()
 
       const eligibleRequests = sortRequestsForMatching(
-        requests.filter(isEligibleRequestForRecommendation),
+        requests.filter((request) =>
+          isEligibleRequestForRecommendation(request, distributions),
+        ),
       )
       const currentQueueSignature = buildQueueSignature(eligibleRequests)
       const queueChanged =
@@ -356,6 +368,7 @@ export function createRecommendationService(
             rec,
             requests,
             donations,
+            distributions,
           )
 
           if (rec.review_status === 'pending') {
@@ -369,31 +382,39 @@ export function createRecommendationService(
                 stale_reason:
                   consistency.staleReason ??
                   'Superseded because the active request queue changed.',
+                linked_distribution_id: consistency.linkedDistribution?.id,
+                linked_distribution_status:
+                  consistency.linkedDistribution?.status,
               }
             }
-            return { ...rec, is_stale: false, stale_reason: undefined }
-          }
-
-          // Preserve accepted & rejected history, marking stale only if its own request or verified inventory changed
-          if (consistency.isStale) {
             return {
               ...rec,
-              is_stale: true,
-              stale_reason: consistency.staleReason,
+              is_stale: false,
+              stale_reason: undefined,
+              linked_distribution_id: consistency.linkedDistribution?.id,
+              linked_distribution_status: consistency.linkedDistribution?.status,
             }
           }
-          return { ...rec, is_stale: false, stale_reason: undefined }
+
+          return {
+            ...rec,
+            is_stale: consistency.isStale,
+            stale_reason: consistency.staleReason,
+            linked_distribution_id: consistency.linkedDistribution?.id,
+            linked_distribution_status: consistency.linkedDistribution?.status,
+          }
         },
       )
 
-      // 2. Build shared verified inventory pool and deduct non-stale accepted plans first
-      const pool = createVerifiedDonationPool(donations)
+      // 2. Build shared verified inventory pool (already deducting non-cancelled ledger distributions)
+      //    and then deduct only unused non-stale accepted plans.
+      const pool = createVerifiedDonationPool(donations, distributions)
       const activeAccepted = updatedExisting.filter(
         (rec) => rec.review_status === 'accepted' && !rec.is_stale,
       )
-      deductAcceptedAllocationsFromPool(pool, activeAccepted)
+      deductAcceptedAllocationsFromPool(pool, activeAccepted, distributions)
 
-      // Also deduct kept non-stale pending recommendations (same request & unchanged queue)
+      // Deduct kept non-stale pending recommendations (same request & unchanged queue)
       const keptPending = updatedExisting.filter(
         (rec) => rec.review_status === 'pending' && !rec.is_stale,
       )
@@ -423,6 +444,7 @@ export function createRecommendationService(
           donations,
           generatedAt,
           generateDemoRecommendationId,
+          distributions,
         )
 
         const hasMatchingNonStaleRecord = updatedExisting.some(
@@ -434,7 +456,6 @@ export function createRecommendationService(
         )
 
         if (hasMatchingNonStaleRecord) {
-          // Restore any units tentatively consumed if we skipped creation
           for (const itemMatch of candidateSnapshot.item_matches) {
             for (const allocation of itemMatch.source_donations) {
               const entry = pool.find(
@@ -499,11 +520,12 @@ export function createRecommendationService(
         )
       }
 
-      const { requests, donations } = await loadCurrentSources()
+      const { requests, donations, distributions } = await loadCurrentSources()
       const consistency = evaluateRecommendationConsistency(
         target,
         requests,
         donations,
+        distributions,
       )
 
       const trimmedNotes = notes ? notes.trim() : undefined
@@ -540,8 +562,12 @@ export function createRecommendationService(
           (rec) =>
             rec.id !== target.id &&
             rec.review_status === 'accepted' &&
-            !evaluateRecommendationConsistency(rec, requests, donations)
-              .isStale,
+            !evaluateRecommendationConsistency(
+              rec,
+              requests,
+              donations,
+              distributions,
+            ).isStale,
         )
 
         const verifiedDonations = donations.filter(
@@ -551,6 +577,7 @@ export function createRecommendationService(
           target,
           otherActiveAccepted,
           verifiedDonations,
+          distributions,
         )
 
         if (conflicts.length > 0) {
@@ -567,6 +594,8 @@ export function createRecommendationService(
         reviewer_notes: trimmedNotes || undefined,
         is_stale: consistency.isStale,
         stale_reason: consistency.staleReason,
+        linked_distribution_id: consistency.linkedDistribution?.id,
+        linked_distribution_status: consistency.linkedDistribution?.status,
       }
 
       const nextList = envelope.recommendations.map((rec, index) =>

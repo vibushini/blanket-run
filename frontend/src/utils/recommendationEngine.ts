@@ -1,3 +1,4 @@
+import type { Distribution } from '../types/distribution'
 import type { Donation } from '../types/donation'
 import type {
   AiRecommendation,
@@ -14,6 +15,11 @@ import type {
 } from '../types/relief'
 import { RESOURCE_ITEM_OPTIONS } from '../types/relief'
 import { buildInventorySummary } from '../services/inventoryService'
+import {
+  computeLedgerConsumption,
+  getEffectiveRequestState,
+  getRemainingVerifiedForDonationItem,
+} from './allocationLedger'
 import { ITEM_LABEL_BY_TYPE, URGENCY_LABEL } from './coordinatorLabels'
 
 const URGENCY_PRIORITY: Record<UrgencyLevel, number> = {
@@ -30,11 +36,16 @@ function parseTimestampMs(iso: string): number {
 
 export function isEligibleRequestForRecommendation(
   request: ReliefRequest,
+  distributions: readonly Distribution[] = [],
 ): boolean {
+  const effective = getEffectiveRequestState(request, distributions)
+  if (effective.activeDistribution) {
+    return false
+  }
   return (
-    request.status !== 'cancelled' &&
-    request.status !== 'completed' &&
-    request.status !== 'dispatched'
+    effective.effectiveStatus !== 'cancelled' &&
+    effective.effectiveStatus !== 'completed' &&
+    effective.effectiveStatus !== 'dispatched'
   )
 }
 
@@ -93,7 +104,9 @@ export function buildRequestSignature(request: ReliefRequest): string {
 
 export function buildVerifiedInventorySignature(
   donations: readonly Donation[],
+  distributions: readonly Distribution[] = [],
 ): string {
+  const ledger = computeLedgerConsumption(distributions)
   const verified = donations
     .filter((donation) => donation.status === 'verified')
     .sort((a, b) => a.id.localeCompare(b.id))
@@ -106,7 +119,14 @@ export function buildVerifiedInventorySignature(
     .map((donation) => {
       const sortedItems = [...donation.items]
         .sort((a, b) => a.item_type.localeCompare(b.item_type))
-        .map((item) => `${item.item_type}:${item.quantity}`)
+        .map((item) => {
+          const remaining = getRemainingVerifiedForDonationItem(
+            donation,
+            item.item_type,
+            ledger,
+          )
+          return `${item.item_type}:${remaining}`
+        })
         .join(',')
       return `${donation.id}|${donation.status}|${donation.updated_at ?? donation.created_at}|${sortedItems}`
     })
@@ -116,9 +136,13 @@ export function buildVerifiedInventorySignature(
 export function buildSourceSnapshot(
   request: ReliefRequest,
   donations: readonly Donation[],
+  distributions: readonly Distribution[] = [],
 ): RecommendationSourceSnapshot {
   const requestSignature = buildRequestSignature(request)
-  const verifiedInventorySignature = buildVerifiedInventorySignature(donations)
+  const verifiedInventorySignature = buildVerifiedInventorySignature(
+    donations,
+    distributions,
+  )
 
   return {
     fingerprint: `${requestSignature}::${verifiedInventorySignature}`,
@@ -153,11 +177,52 @@ export function calculateCoveragePercentage(
   return Math.round((totalMatched / totalRequested) * 1000) / 10
 }
 
+export function findLinkedDistribution(
+  recommendationId: string,
+  distributions: readonly Distribution[],
+): Distribution | undefined {
+  const active = distributions.find(
+    (dist) =>
+      dist.recommendation_id === recommendationId && dist.status !== 'cancelled',
+  )
+  if (active) {
+    return active
+  }
+  return distributions.find(
+    (dist) => dist.recommendation_id === recommendationId,
+  )
+}
+
 export function evaluateRecommendationConsistency(
   recommendation: AiRecommendation,
   currentRequests: readonly ReliefRequest[],
   currentDonations: readonly Donation[],
-): { isStale: boolean; staleReason?: string } {
+  distributions: readonly Distribution[] = [],
+): {
+  isStale: boolean
+  staleReason?: string
+  linkedDistribution?: Distribution
+} {
+  const linkedDist = findLinkedDistribution(recommendation.id, distributions)
+
+  // If this recommendation already produced an active (allocated/dispatched/delivered)
+  // distribution, preserve its linked status without marking it stale from its own allocation.
+  if (linkedDist && linkedDist.status !== 'cancelled') {
+    return {
+      isStale: false,
+      linkedDistribution: linkedDist,
+    }
+  }
+
+  // If its prior distribution was cancelled, require current-data revalidation before reallocation.
+  if (linkedDist && linkedDist.status === 'cancelled') {
+    return {
+      isStale: true,
+      staleReason: `Linked distribution (${linkedDist.id}) was cancelled. Revalidate current request and verified inventory by generating a fresh recommendation before reallocating.`,
+      linkedDistribution: linkedDist,
+    }
+  }
+
   if (recommendation.is_stale) {
     return {
       isStale: true,
@@ -178,10 +243,22 @@ export function evaluateRecommendationConsistency(
     }
   }
 
-  if (!isEligibleRequestForRecommendation(currentRequest)) {
+  const effective = getEffectiveRequestState(currentRequest, distributions)
+  if (effective.activeDistribution) {
     return {
       isStale: true,
-      staleReason: `Source relief request status is now "${currentRequest.status}" and is no longer eligible for matching.`,
+      staleReason: `Source relief request already has an active distribution (${effective.activeDistribution.id}, status "${effective.activeDistribution.status}").`,
+    }
+  }
+
+  if (
+    effective.effectiveStatus === 'cancelled' ||
+    effective.effectiveStatus === 'completed' ||
+    effective.effectiveStatus === 'dispatched'
+  ) {
+    return {
+      isStale: true,
+      staleReason: `Source relief request status is now "${effective.effectiveStatus}" and is no longer eligible for matching.`,
     }
   }
 
@@ -194,7 +271,10 @@ export function evaluateRecommendationConsistency(
     }
   }
 
-  const currentInventorySig = buildVerifiedInventorySignature(currentDonations)
+  const currentInventorySig = buildVerifiedInventorySignature(
+    currentDonations,
+    distributions,
+  )
   if (
     currentInventorySig !==
     recommendation.source_snapshot.verified_inventory_signature
@@ -202,7 +282,7 @@ export function evaluateRecommendationConsistency(
     return {
       isStale: true,
       staleReason:
-        'Verified donation inventory or source donation timestamps changed since generation.',
+        'Verified donation availability or source donation timestamps changed since generation.',
     }
   }
 
@@ -216,7 +296,10 @@ export interface RemainingDonationPool {
 
 export function createVerifiedDonationPool(
   donations: readonly Donation[],
+  distributions: readonly Distribution[] = [],
 ): RemainingDonationPool[] {
+  const ledger = computeLedgerConsumption(distributions)
+
   return donations
     .filter((donation) => donation.status === 'verified')
     .sort((a, b) => {
@@ -226,13 +309,26 @@ export function createVerifiedDonationPool(
     })
     .map((donation) => {
       const remainingByType: Record<ResourceItemType, number> = {
-        blanket: 0,
-        winter_coat: 0,
-        thermal_wear: 0,
-        winter_kit: 0,
-      }
-      for (const item of donation.items) {
-        remainingByType[item.item_type] += item.quantity
+        blanket: getRemainingVerifiedForDonationItem(
+          donation,
+          'blanket',
+          ledger,
+        ),
+        winter_coat: getRemainingVerifiedForDonationItem(
+          donation,
+          'winter_coat',
+          ledger,
+        ),
+        thermal_wear: getRemainingVerifiedForDonationItem(
+          donation,
+          'thermal_wear',
+          ledger,
+        ),
+        winter_kit: getRemainingVerifiedForDonationItem(
+          donation,
+          'winter_kit',
+          ledger,
+        ),
       }
       return { donation, remainingByType }
     })
@@ -241,13 +337,25 @@ export function createVerifiedDonationPool(
 export function deductAcceptedAllocationsFromPool(
   pool: readonly RemainingDonationPool[],
   acceptedRecommendations: readonly AiRecommendation[],
+  distributions: readonly Distribution[] = [],
 ): void {
   const poolById = new Map(pool.map((entry) => [entry.donation.id, entry]))
+  const recommendationIdsAlreadyAllocated = new Set(
+    distributions
+      .filter((dist) => dist.status !== 'cancelled')
+      .map((dist) => dist.recommendation_id),
+  )
 
   for (const rec of acceptedRecommendations) {
     if (rec.review_status !== 'accepted' || rec.is_stale) {
       continue
     }
+    // Avoid subtracting the same quantities twice when the distribution ledger
+    // has already deducted them from `createVerifiedDonationPool`.
+    if (recommendationIdsAlreadyAllocated.has(rec.id)) {
+      continue
+    }
+
     for (const itemMatch of rec.item_matches) {
       for (const allocation of itemMatch.source_donations) {
         const poolEntry = poolById.get(allocation.donation_id)
@@ -268,9 +376,10 @@ export function findAcceptanceInventoryConflicts(
   candidate: AiRecommendation,
   existingAccepted: readonly AiRecommendation[],
   verifiedDonations: readonly Donation[],
+  distributions: readonly Distribution[] = [],
 ): string[] {
-  const pool = createVerifiedDonationPool(verifiedDonations)
-  deductAcceptedAllocationsFromPool(pool, existingAccepted)
+  const pool = createVerifiedDonationPool(verifiedDonations, distributions)
+  deductAcceptedAllocationsFromPool(pool, existingAccepted, distributions)
 
   const poolById = new Map(pool.map((entry) => [entry.donation.id, entry]))
   const conflicts: string[] = []
@@ -299,6 +408,7 @@ export function matchRequestAgainstPool(
   donations: readonly Donation[],
   generatedAt: string,
   generateId: () => string,
+  distributions: readonly Distribution[] = [],
 ): AiRecommendation {
   const itemMatches: RecommendationItemMatch[] = request.items.map((reqItem) => {
     let remainingNeed = reqItem.quantity
@@ -396,7 +506,7 @@ export function matchRequestAgainstPool(
     review_status: 'pending',
     source: 'deterministic_mock',
     generated_at: generatedAt,
-    source_snapshot: buildSourceSnapshot(request, donations),
+    source_snapshot: buildSourceSnapshot(request, donations, distributions),
     is_stale: false,
   }
 }
@@ -404,10 +514,17 @@ export function matchRequestAgainstPool(
 export function buildResourceShortageSummary(
   recommendations: readonly AiRecommendation[],
   donations: readonly Donation[],
+  distributions: readonly Distribution[] = [],
 ): ResourceShortageSummaryItem[] {
-  const inventorySummary = buildInventorySummary(donations)
+  const inventorySummary = buildInventorySummary(donations, distributions)
   const inventoryByType = new Map(
     inventorySummary.categories.map((cat) => [cat.itemType, cat]),
+  )
+
+  const allocatedRecommendationIds = new Set(
+    distributions
+      .filter((dist) => dist.status !== 'cancelled')
+      .map((dist) => dist.recommendation_id),
   )
 
   const proposedByType: Record<ResourceItemType, number> = {
@@ -425,7 +542,7 @@ export function buildResourceShortageSummary(
   }
 
   for (const rec of recommendations) {
-    if (rec.is_stale) {
+    if (rec.is_stale || allocatedRecommendationIds.has(rec.id)) {
       continue
     }
 

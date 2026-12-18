@@ -1,7 +1,16 @@
+import type { Distribution } from '../types/distribution'
 import type { Donation } from '../types/donation'
-import type { InventorySummary } from '../types/inventory'
+import type {
+  DonationConsumptionSummary,
+  InventorySummary,
+} from '../types/inventory'
 import type { ResourceItemType } from '../types/relief'
 import { RESOURCE_ITEM_OPTIONS } from '../types/relief'
+import {
+  computeLedgerConsumption,
+  donationItemKey,
+} from '../utils/allocationLedger'
+import { readStoredDistributionsStrict } from './distributionStorage'
 import { donationService } from './donationService'
 import type { DonationService } from './donationService'
 
@@ -14,9 +23,11 @@ import type { DonationService } from './donationService'
  * Mutually exclusive status buckets per resource category:
  * - pledgedUnits: status === 'pledged'
  * - receivedUnverifiedUnits: status === 'received'
- * - verifiedAvailableUnits: status === 'verified'
- * - allocatedUnits: status === 'allocated'
- * - status === 'cancelled' is excluded from all active supply buckets.
+ * - verifiedAvailableUnits: verified units minus allocated, dispatched, and delivered ledger consumption
+ * - allocatedUnits: reserved units in `allocated` distributions awaiting dispatch
+ * - dispatchedUnits: units in `dispatched` distributions in transit
+ * - deliveredUnits: units in `delivered` distributions
+ * - cancelled donations and cancelled distributions are excluded from active consumption.
  */
 export interface InventoryService {
   getInventorySummary(): Promise<InventorySummary>
@@ -24,7 +35,10 @@ export interface InventoryService {
 
 export function buildInventorySummary(
   donations: readonly Donation[],
+  distributions: readonly Distribution[] = [],
 ): InventorySummary {
+  const ledger = computeLedgerConsumption(distributions)
+
   const pledgedByType: Record<ResourceItemType, number> = {
     blanket: 0,
     winter_coat: 0,
@@ -37,13 +51,13 @@ export function buildInventorySummary(
     thermal_wear: 0,
     winter_kit: 0,
   }
-  const verifiedByType: Record<ResourceItemType, number> = {
+  const verifiedAvailableByType: Record<ResourceItemType, number> = {
     blanket: 0,
     winter_coat: 0,
     thermal_wear: 0,
     winter_kit: 0,
   }
-  const allocatedByType: Record<ResourceItemType, number> = {
+  const legacyAllocatedByType: Record<ResourceItemType, number> = {
     blanket: 0,
     winter_coat: 0,
     thermal_wear: 0,
@@ -55,6 +69,8 @@ export function buildInventorySummary(
   let verifiedDonationCount = 0
   let allocatedDonationCount = 0
   let cancelledDonationCount = 0
+
+  const donationConsumption: Record<string, DonationConsumptionSummary> = {}
 
   for (const donation of donations) {
     if (donation.status === 'cancelled') {
@@ -74,13 +90,46 @@ export function buildInventorySummary(
       }
     } else if (donation.status === 'verified') {
       verifiedDonationCount += 1
+
+      let originalUnits = 0
+      const itemQtyByType: Partial<Record<ResourceItemType, number>> = {}
       for (const item of donation.items) {
-        verifiedByType[item.item_type] += item.quantity
+        originalUnits += item.quantity
+        itemQtyByType[item.item_type] =
+          (itemQtyByType[item.item_type] ?? 0) + item.quantity
+      }
+
+      for (const [typeKey, qty] of Object.entries(itemQtyByType) as [
+        ResourceItemType,
+        number,
+      ][]) {
+        const consumed =
+          ledger.consumedByDonationAndType.get(
+            donationItemKey(donation.id, typeKey),
+          ) ?? 0
+        verifiedAvailableByType[typeKey] += Math.max(qty - consumed, 0)
+      }
+
+      const allocatedUnits = ledger.allocatedByDonation.get(donation.id) ?? 0
+      const dispatchedUnits = ledger.dispatchedByDonation.get(donation.id) ?? 0
+      const deliveredUnits = ledger.deliveredByDonation.get(donation.id) ?? 0
+      const remainingAvailableUnits = Math.max(
+        originalUnits - (allocatedUnits + dispatchedUnits + deliveredUnits),
+        0,
+      )
+
+      donationConsumption[donation.id] = {
+        donationId: donation.id,
+        originalUnits,
+        allocatedUnits,
+        dispatchedUnits,
+        deliveredUnits,
+        remainingAvailableUnits,
       }
     } else if (donation.status === 'allocated') {
       allocatedDonationCount += 1
       for (const item of donation.items) {
-        allocatedByType[item.item_type] += item.quantity
+        legacyAllocatedByType[item.item_type] += item.quantity
       }
     }
   }
@@ -91,8 +140,12 @@ export function buildInventorySummary(
     description: option.description,
     pledgedUnits: pledgedByType[option.value],
     receivedUnverifiedUnits: receivedByType[option.value],
-    verifiedAvailableUnits: verifiedByType[option.value],
-    allocatedUnits: allocatedByType[option.value],
+    verifiedAvailableUnits: verifiedAvailableByType[option.value],
+    allocatedUnits:
+      ledger.allocatedByType[option.value] +
+      legacyAllocatedByType[option.value],
+    dispatchedUnits: ledger.dispatchedByType[option.value],
+    deliveredUnits: ledger.deliveredByType[option.value],
   }))
 
   const totalPledgedUnits = categories.reduce(
@@ -111,6 +164,14 @@ export function buildInventorySummary(
     (sum, item) => sum + item.allocatedUnits,
     0,
   )
+  const totalDispatchedUnits = categories.reduce(
+    (sum, item) => sum + item.dispatchedUnits,
+    0,
+  )
+  const totalDeliveredUnits = categories.reduce(
+    (sum, item) => sum + item.deliveredUnits,
+    0,
+  )
 
   return {
     categories,
@@ -125,17 +186,24 @@ export function buildInventorySummary(
       totalReceivedUnverifiedUnits,
       totalVerifiedAvailableUnits,
       totalAllocatedUnits,
+      totalDispatchedUnits,
+      totalDeliveredUnits,
     },
+    donationConsumption,
   }
 }
 
 export function createInventoryService(
   donationSvc: DonationService = donationService,
+  getDistributions: () => Promise<Distribution[]> | Distribution[] = readStoredDistributionsStrict,
 ): InventoryService {
   return {
     async getInventorySummary(): Promise<InventorySummary> {
-      const donations = await donationSvc.getDonations()
-      return buildInventorySummary(donations)
+      const [donations, distributions] = await Promise.all([
+        donationSvc.getDonations(),
+        Promise.resolve(getDistributions()),
+      ])
+      return buildInventorySummary(donations, distributions)
     },
   }
 }

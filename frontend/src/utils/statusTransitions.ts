@@ -1,3 +1,4 @@
+import type { DistributionStatus } from '../types/distribution'
 import type { DonationStatus } from '../types/donation'
 import type { ReliefRequest, RequestStatus } from '../types/relief'
 
@@ -40,6 +41,16 @@ const ALLOWED_DONATION_TRANSITIONS: Record<
   cancelled: [],
 }
 
+const ALLOWED_DISTRIBUTION_TRANSITIONS: Record<
+  DistributionStatus,
+  readonly DistributionStatus[]
+> = {
+  allocated: ['dispatched', 'cancelled'],
+  dispatched: ['delivered'],
+  delivered: [],
+  cancelled: [],
+}
+
 export function getAllowedRequestTransitions(
   request: Pick<ReliefRequest, 'status'>,
 ): readonly RequestStatus[] {
@@ -64,4 +75,17 @@ export function isValidDonationTransition(
   nextStatus: DonationStatus,
 ): boolean {
   return ALLOWED_DONATION_TRANSITIONS[currentStatus].includes(nextStatus)
+}
+
+export function getAllowedDistributionTransitions(
+  status: DistributionStatus,
+): readonly DistributionStatus[] {
+  return ALLOWED_DISTRIBUTION_TRANSITIONS[status]
+}
+
+export function isValidDistributionTransition(
+  currentStatus: DistributionStatus,
+  nextStatus: DistributionStatus,
+): boolean {
+  return ALLOWED_DISTRIBUTION_TRANSITIONS[currentStatus].includes(nextStatus)
 }

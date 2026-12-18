@@ -17,6 +17,8 @@ export interface CategoryInventoryBreakdown {
   receivedUnverifiedUnits: number
   verifiedAvailableUnits: number
   allocatedUnits: number
+  dispatchedUnits: number
+  deliveredUnits: number
 }
 
 export interface InventoryTotals {
@@ -30,9 +32,21 @@ export interface InventoryTotals {
   totalReceivedUnverifiedUnits: number
   totalVerifiedAvailableUnits: number
   totalAllocatedUnits: number
+  totalDispatchedUnits: number
+  totalDeliveredUnits: number
+}
+
+export interface DonationConsumptionSummary {
+  donationId: string
+  originalUnits: number
+  allocatedUnits: number
+  dispatchedUnits: number
+  deliveredUnits: number
+  remainingAvailableUnits: number
 }
 
 export interface InventorySummary {
   categories: CategoryInventoryBreakdown[]
   totals: InventoryTotals
+  donationConsumption: Record<string, DonationConsumptionSummary>
 }

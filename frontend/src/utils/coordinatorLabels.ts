@@ -1,3 +1,4 @@
+import type { DistributionStatus } from '../types/distribution'
 import type {
   DonationAvailability,
   DonationStatus,
@@ -145,4 +146,21 @@ export const REVIEW_STATUS_BADGE: Record<
 export const RECOMMENDATION_SOURCE_LABEL: Record<RecommendationSource, string> = {
   deterministic_mock: 'Deterministic Mock Engine',
   backend_ai: 'Backend AI Service',
+}
+
+export const DISTRIBUTION_STATUS_LABEL: Record<DistributionStatus, string> = {
+  allocated: 'Allocated',
+  dispatched: 'Dispatched',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+}
+
+export const DISTRIBUTION_STATUS_BADGE: Record<
+  DistributionStatus,
+  'warning' | 'info' | 'success' | 'danger'
+> = {
+  allocated: 'warning',
+  dispatched: 'info',
+  delivered: 'success',
+  cancelled: 'danger',
 }

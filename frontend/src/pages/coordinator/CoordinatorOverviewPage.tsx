@@ -293,37 +293,37 @@ export function CoordinatorOverviewPage() {
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <MetricCard
-                label="Active Relief Requests"
+                label="Unallocated Active Requests"
                 value={summary.kpis.activeReliefRequests}
-                helperText={`Excludes dispatched, completed, and cancelled requests (${summary.kpis.totalStoredRequests} total stored).`}
+                helperText={`Excludes allocated (${summary.kpis.allocatedReliefRequests}), dispatched, completed, and cancelled (${summary.kpis.totalStoredRequests} total).`}
                 icon={ClipboardList}
                 accent="navy"
               />
               <MetricCard
-                label="People in Active Requests"
+                label="People (Unallocated Demand)"
                 value={summary.kpis.peopleRepresented}
-                helperText="Total people represented by outstanding requests (assistance not yet completed)."
+                helperText="People represented by unallocated outstanding requests."
                 icon={Users}
                 accent="orange"
               />
               <MetricCard
-                label="Requested Resource Units"
+                label="Unallocated Requested Units"
                 value={summary.kpis.totalRequestedQuantity}
-                helperText="Sum of item quantities across outstanding relief requests."
+                helperText={`Unallocated demand (${summary.kpis.allocatedUnits} allocated, ${summary.kpis.dispatchedUnits} dispatched, ${summary.kpis.deliveredUnits} delivered).`}
                 icon={Layers}
                 accent="navy"
               />
               <MetricCard
                 label="Active Donation Records"
                 value={summary.kpis.activeDonationPledges}
-                helperText={`Pledged, received, or verified records; excludes cancelled & allocated (${summary.kpis.totalStoredDonations} total).`}
+                helperText={`Pledged, received, or verified records; excludes cancelled (${summary.kpis.totalStoredDonations} total).`}
                 icon={Package}
                 accent="emerald"
               />
               <MetricCard
                 label="Unallocated Supply Units"
                 value={summary.kpis.totalPledgedQuantity}
-                helperText="Combined pledged, received, and verified units (see Donations & Inventory for verified stock)."
+                helperText="Remaining unallocated verified, received, and pledged units."
                 icon={HeartHandshake}
                 accent="emerald"
               />

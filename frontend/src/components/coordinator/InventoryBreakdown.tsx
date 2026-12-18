@@ -15,9 +15,9 @@ export function InventoryBreakdown({ inventory }: InventoryBreakdownProps) {
             Resource Inventory Breakdown
           </h2>
           <p className="text-xs leading-relaxed text-muted sm:text-sm">
-            Mutually exclusive unit counts by donation status. Cancelled
-            pledges are excluded from active supply, and allocated units are
-            excluded from verified available inventory. Browser-local
+            Mutually exclusive unit counts derived from donation statuses and
+            the distribution allocation ledger. Cancelled pledges and cancelled
+            distributions are excluded from active consumption. Browser-local
             verification does not represent real physical stock.
           </p>
         </div>
@@ -56,10 +56,22 @@ export function InventoryBreakdown({ inventory }: InventoryBreakdownProps) {
                   {category.verifiedAvailableUnits.toLocaleString()}
                 </dd>
               </div>
-              <div className="rounded-control border border-border bg-surface px-2.5 py-1.5">
-                <dt className="text-muted">Allocated</dt>
-                <dd className="font-mono text-sm font-semibold text-navy tabular-nums">
+              <div className="rounded-control border border-orange-200 bg-cream px-2.5 py-1.5">
+                <dt className="text-primary-hover">Allocated</dt>
+                <dd className="font-mono text-sm font-semibold text-primary-hover tabular-nums">
                   {category.allocatedUnits.toLocaleString()}
+                </dd>
+              </div>
+              <div className="rounded-control border border-border bg-surface px-2.5 py-1.5">
+                <dt className="text-muted">Dispatched</dt>
+                <dd className="font-mono text-sm font-semibold text-navy tabular-nums">
+                  {category.dispatchedUnits.toLocaleString()}
+                </dd>
+              </div>
+              <div className="rounded-control border border-border bg-surface px-2.5 py-1.5">
+                <dt className="text-muted">Delivered</dt>
+                <dd className="font-mono text-sm font-semibold text-emerald-800 tabular-nums">
+                  {category.deliveredUnits.toLocaleString()}
                 </dd>
               </div>
             </dl>
@@ -72,15 +84,17 @@ export function InventoryBreakdown({ inventory }: InventoryBreakdownProps) {
         <table className="w-full table-fixed border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-border text-xs font-semibold tracking-wide text-muted uppercase">
-              <th className="w-[36%] py-2.5 pr-3">Resource Category</th>
-              <th className="w-[16%] py-2.5 pr-3 text-right">Pledged</th>
-              <th className="w-[18%] py-2.5 pr-3 text-right">
+              <th className="w-[28%] py-2.5 pr-3">Resource Category</th>
+              <th className="w-[12%] py-2.5 pr-3 text-right">Pledged</th>
+              <th className="w-[14%] py-2.5 pr-3 text-right">
                 Received (Unverified)
               </th>
-              <th className="w-[16%] py-2.5 pr-3 text-right">
+              <th className="w-[14%] py-2.5 pr-3 text-right">
                 Verified Available
               </th>
-              <th className="w-[14%] py-2.5 text-right">Allocated</th>
+              <th className="w-[11%] py-2.5 pr-3 text-right">Allocated</th>
+              <th className="w-[11%] py-2.5 pr-3 text-right">Dispatched</th>
+              <th className="w-[10%] py-2.5 text-right">Delivered</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -99,8 +113,14 @@ export function InventoryBreakdown({ inventory }: InventoryBreakdownProps) {
                 <td className="py-3 pr-3 text-right font-mono font-bold text-emerald-800 tabular-nums">
                   {category.verifiedAvailableUnits.toLocaleString()}
                 </td>
-                <td className="py-3 text-right font-mono font-semibold text-navy tabular-nums">
+                <td className="py-3 pr-3 text-right font-mono font-semibold text-primary-hover tabular-nums">
                   {category.allocatedUnits.toLocaleString()}
+                </td>
+                <td className="py-3 pr-3 text-right font-mono font-semibold text-navy tabular-nums">
+                  {category.dispatchedUnits.toLocaleString()}
+                </td>
+                <td className="py-3 text-right font-mono font-semibold text-emerald-800 tabular-nums">
+                  {category.deliveredUnits.toLocaleString()}
                 </td>
               </tr>
             ))}

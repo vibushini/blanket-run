@@ -20,10 +20,12 @@ import { MetricCard } from '../../components/dashboard/MetricCard'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { distributionService } from '../../services/distributionService'
 import { donationService } from '../../services/donationService'
 import { buildInventorySummary } from '../../services/inventoryService'
 import { recommendationService } from '../../services/recommendationService'
 import { reliefService } from '../../services/reliefService'
+import type { Distribution } from '../../types/distribution'
 import type { Donation } from '../../types/donation'
 import type {
   AiRecommendation,
@@ -36,6 +38,8 @@ import { URGENCY_LEVEL_OPTIONS } from '../../types/relief'
 import {
   COVERAGE_STATUS_BADGE,
   COVERAGE_STATUS_LABEL,
+  DISTRIBUTION_STATUS_BADGE,
+  DISTRIBUTION_STATUS_LABEL,
   ITEM_LABEL_BY_TYPE,
   REQUEST_STATUS_BADGE,
   REQUEST_STATUS_LABEL,
@@ -63,6 +67,7 @@ interface LoadedWorkspaceData {
   lastGeneratedAt: string | null
   requests: ReliefRequest[]
   donations: Donation[]
+  distributions: Distribution[]
 }
 
 export function AiRecommendationsPage() {
@@ -99,8 +104,9 @@ export function AiRecommendationsPage() {
       recommendationService.getRecommendations(),
       reliefService.getReliefRequests(),
       donationService.getDonations(),
+      distributionService.getDistributions(),
     ])
-      .then(([batchResult, requests, donations]) => {
+      .then(([batchResult, requests, donations, distributions]) => {
         if (!mountedRef.current || currentSeq !== sequenceRef.current) {
           return
         }
@@ -109,6 +115,7 @@ export function AiRecommendationsPage() {
           lastGeneratedAt: batchResult.last_generated_at,
           requests,
           donations,
+          distributions,
         })
         setLoadError(null)
       })
@@ -145,11 +152,13 @@ export function AiRecommendationsPage() {
     setActionError(null)
 
     try {
-      const [batchResult, requests, donations] = await Promise.all([
-        recommendationService.getRecommendations(),
-        reliefService.getReliefRequests(),
-        donationService.getDonations(),
-      ])
+      const [batchResult, requests, donations, distributions] =
+        await Promise.all([
+          recommendationService.getRecommendations(),
+          reliefService.getReliefRequests(),
+          donationService.getDonations(),
+          distributionService.getDistributions(),
+        ])
 
       if (!mountedRef.current || currentSeq !== sequenceRef.current) {
         return
@@ -160,6 +169,7 @@ export function AiRecommendationsPage() {
         lastGeneratedAt: batchResult.last_generated_at,
         requests,
         donations,
+        distributions,
       })
       setLoadError(null)
     } catch (error) {
@@ -192,11 +202,13 @@ export function AiRecommendationsPage() {
     setActionSuccess(null)
 
     try {
-      const [batchResult, requests, donations] = await Promise.all([
-        recommendationService.generateRecommendations(),
-        reliefService.getReliefRequests(),
-        donationService.getDonations(),
-      ])
+      const [batchResult, requests, donations, distributions] =
+        await Promise.all([
+          recommendationService.generateRecommendations(),
+          reliefService.getReliefRequests(),
+          donationService.getDonations(),
+          distributionService.getDistributions(),
+        ])
 
       if (!mountedRef.current || currentSeq !== sequenceRef.current) {
         return
@@ -207,6 +219,7 @@ export function AiRecommendationsPage() {
         lastGeneratedAt: batchResult.last_generated_at,
         requests,
         donations,
+        distributions,
       })
       setLoadError(null)
 
@@ -300,12 +313,16 @@ export function AiRecommendationsPage() {
     if (!workspaceData) {
       return 0
     }
-    return workspaceData.requests.filter(isEligibleRequestForRecommendation)
-      .length
+    return workspaceData.requests.filter((req) =>
+      isEligibleRequestForRecommendation(req, workspaceData.distributions),
+    ).length
   }, [workspaceData])
 
   const inventorySummary = useMemo(() => {
-    return buildInventorySummary(workspaceData?.donations ?? [])
+    return buildInventorySummary(
+      workspaceData?.donations ?? [],
+      workspaceData?.distributions ?? [],
+    )
   }, [workspaceData])
 
   const shortageSummary = useMemo(() => {
@@ -315,6 +332,7 @@ export function AiRecommendationsPage() {
     return buildResourceShortageSummary(
       workspaceData.recommendations,
       workspaceData.donations,
+      workspaceData.distributions,
     )
   }, [workspaceData])
 
@@ -943,6 +961,22 @@ export function AiRecommendationsPage() {
                             {COVERAGE_STATUS_LABEL[rec.coverage_status]} (
                             {rec.coverage_percentage}%)
                           </Badge>
+                          {rec.linked_distribution_status ? (
+                            <Badge
+                              variant={
+                                DISTRIBUTION_STATUS_BADGE[
+                                  rec.linked_distribution_status
+                                ]
+                              }
+                            >
+                              Dist:{' '}
+                              {
+                                DISTRIBUTION_STATUS_LABEL[
+                                  rec.linked_distribution_status
+                                ]
+                              }
+                            </Badge>
+                          ) : null}
                           {rec.is_stale ? (
                             <Badge variant="warning">Stale</Badge>
                           ) : null}

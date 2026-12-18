@@ -14,7 +14,9 @@ import { MetricCard } from '../../components/dashboard/MetricCard'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { distributionService } from '../../services/distributionService'
 import { reliefService } from '../../services/reliefService'
+import type { Distribution } from '../../types/distribution'
 import type {
   ReliefRequest,
   RequestStatus,
@@ -26,6 +28,10 @@ import {
   URGENCY_LEVEL_OPTIONS,
 } from '../../types/relief'
 import {
+  applyEffectiveRequestStatuses,
+  getEffectiveRequestState,
+} from '../../utils/allocationLedger'
+import {
   DEFAULT_REQUEST_FILTERS,
   filterAndSortRequests,
 } from '../../utils/coordinatorFilters'
@@ -34,6 +40,8 @@ import type {
   RequestSortOption,
 } from '../../utils/coordinatorFilters'
 import {
+  DISTRIBUTION_STATUS_BADGE,
+  DISTRIBUTION_STATUS_LABEL,
   ITEM_LABEL_BY_TYPE,
   REQUEST_STATUS_BADGE,
   REQUEST_STATUS_LABEL,
@@ -55,6 +63,7 @@ export function RequestsPage() {
   const filterIdPrefix = useId()
 
   const [requests, setRequests] = useState<ReliefRequest[] | null>(null)
+  const [distributions, setDistributions] = useState<Distribution[]>([])
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null)
   const [isInitialLoading, setIsInitialLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -80,13 +89,16 @@ export function RequestsPage() {
     const currentSeq = ++sequenceRef.current
     inFlightRef.current = true
 
-    reliefService
-      .getReliefRequests()
-      .then((records) => {
+    Promise.all([
+      reliefService.getReliefRequests(),
+      distributionService.getDistributions(),
+    ])
+      .then(([records, distRecords]) => {
         if (!mountedRef.current || currentSeq !== sequenceRef.current) {
           return
         }
         setRequests(records)
+        setDistributions(distRecords)
         setLastRefreshedAt(new Date().toISOString())
         setLoadError(null)
       })
@@ -122,11 +134,15 @@ export function RequestsPage() {
     setIsRefreshing(true)
 
     try {
-      const records = await reliefService.getReliefRequests()
+      const [records, distRecords] = await Promise.all([
+        reliefService.getReliefRequests(),
+        distributionService.getDistributions(),
+      ])
       if (!mountedRef.current || currentSeq !== sequenceRef.current) {
         return
       }
       setRequests(records)
+      setDistributions(distRecords)
       setLastRefreshedAt(new Date().toISOString())
       setLoadError(null)
     } catch (error) {
@@ -188,22 +204,39 @@ export function RequestsPage() {
     }
   }
 
-  const filteredRequests = useMemo(() => {
+  const effectiveRequests = useMemo(() => {
     if (!requests) {
-      return []
-    }
-    return filterAndSortRequests(requests, filters)
-  }, [requests, filters])
-
-  const selectedRequest = useMemo(() => {
-    if (!requests || !selectedRequestId) {
       return null
     }
-    return requests.find((item) => item.id === selectedRequestId) ?? null
-  }, [requests, selectedRequestId])
+    return applyEffectiveRequestStatuses(requests, distributions)
+  }, [requests, distributions])
+
+  const filteredRequests = useMemo(() => {
+    if (!effectiveRequests) {
+      return []
+    }
+    return filterAndSortRequests(effectiveRequests, filters)
+  }, [effectiveRequests, filters])
+
+  const selectedRequest = useMemo(() => {
+    if (!effectiveRequests || !selectedRequestId) {
+      return null
+    }
+    return effectiveRequests.find((item) => item.id === selectedRequestId) ?? null
+  }, [effectiveRequests, selectedRequestId])
+
+  const activeDistByRequestId = useMemo(() => {
+    const map = new Map<string, Distribution>()
+    for (const dist of distributions) {
+      if (dist.status !== 'cancelled') {
+        map.set(dist.request_id, dist)
+      }
+    }
+    return map
+  }, [distributions])
 
   const metrics = useMemo(() => {
-    const list = requests ?? []
+    const list = effectiveRequests ?? []
     const openActive = list.filter(
       (item) =>
         item.status !== 'completed' &&
@@ -224,7 +257,7 @@ export function RequestsPage() {
       highAndCriticalCount: highAndCritical.length,
       peopleInActive,
     }
-  }, [requests])
+  }, [effectiveRequests])
 
   const hasActiveFilters =
     filters.search.trim().length > 0 ||
@@ -739,9 +772,31 @@ export function RequestsPage() {
                           </Badge>
                         </td>
                         <td className="py-3 pr-3">
-                          <Badge variant={REQUEST_STATUS_BADGE[request.status]}>
-                            {REQUEST_STATUS_LABEL[request.status]}
-                          </Badge>
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge variant={REQUEST_STATUS_BADGE[request.status]}>
+                              {REQUEST_STATUS_LABEL[request.status]}
+                            </Badge>
+                            {(() => {
+                              const state = getEffectiveRequestState(
+                                request,
+                                distributions,
+                              )
+                              if (
+                                state.activeDistribution?.status === 'allocated'
+                              ) {
+                                return (
+                                  <Badge
+                                    variant={
+                                      DISTRIBUTION_STATUS_BADGE['allocated']
+                                    }
+                                  >
+                                    {DISTRIBUTION_STATUS_LABEL['allocated']}
+                                  </Badge>
+                                )
+                              }
+                              return null
+                            })()}
+                          </div>
                         </td>
                         <td className="py-3 text-right">
                           <Button
@@ -764,6 +819,11 @@ export function RequestsPage() {
 
       <RequestDetailModal
         request={selectedRequest}
+        activeDistribution={
+          selectedRequest
+            ? (activeDistByRequestId.get(selectedRequest.id) ?? null)
+            : null
+        }
         isUpdating={isUpdatingStatus}
         updateError={updateError}
         updateSuccess={updateSuccess}

@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react'
+import type { Distribution } from '../../types/distribution'
 import type { ReliefRequest, RequestStatus } from '../../types/relief'
 import {
+  DISTRIBUTION_STATUS_BADGE,
+  DISTRIBUTION_STATUS_LABEL,
   ITEM_LABEL_BY_TYPE,
   REQUESTER_TYPE_LABEL,
   REQUEST_STATUS_BADGE,
@@ -17,6 +20,7 @@ import { ModalDialog } from '../ui/ModalDialog'
 
 export interface RequestDetailModalProps {
   request: ReliefRequest | null
+  activeDistribution?: Distribution | null
   isUpdating: boolean
   updateError: string | null
   updateSuccess: string | null
@@ -26,6 +30,7 @@ export interface RequestDetailModalProps {
 
 export function RequestDetailModal({
   request,
+  activeDistribution = null,
   isUpdating,
   updateError,
   updateSuccess,
@@ -39,7 +44,10 @@ export function RequestDetailModal({
     return null
   }
 
-  const allowedTransitions = getAllowedRequestTransitions(request)
+  const hasActiveAllocation = Boolean(activeDistribution)
+  const allowedTransitions = hasActiveAllocation
+    ? []
+    : getAllowedRequestTransitions(request)
 
   function handleClose() {
     if (isUpdating) {
@@ -155,11 +163,9 @@ export function RequestDetailModal({
                 ) : null}
                 {allowedTransitions.length === 0 ? (
                   <span className="text-xs text-muted">
-                    No Phase 5E manual status transitions available from{' '}
-                    <span className="font-semibold">
-                      {REQUEST_STATUS_LABEL[request.status]}
-                    </span>
-                    .
+                    {activeDistribution
+                      ? `Blocked by active distribution (${activeDistribution.id}: ${DISTRIBUTION_STATUS_LABEL[activeDistribution.status]}). Cancel pre-dispatch distribution first to modify request status.`
+                      : `No manual status transitions available from ${REQUEST_STATUS_LABEL[request.status]}.`}
                   </span>
                 ) : null}
               </div>
@@ -209,6 +215,12 @@ export function RequestDetailModal({
           <Badge variant={REQUEST_STATUS_BADGE[request.status]}>
             Status: {REQUEST_STATUS_LABEL[request.status]}
           </Badge>
+          {activeDistribution ? (
+            <Badge variant={DISTRIBUTION_STATUS_BADGE[activeDistribution.status]}>
+              Distribution: {DISTRIBUTION_STATUS_LABEL[activeDistribution.status]}{' '}
+              ({activeDistribution.id})
+            </Badge>
+          ) : null}
           <Badge variant={URGENCY_BADGE_VARIANT[request.urgency]}>
             Self-Reported Urgency: {URGENCY_LABEL[request.urgency]}
           </Badge>

@@ -17,8 +17,10 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { sumItemQuantities } from '../../services/dashboardService'
+import { distributionService } from '../../services/distributionService'
 import { donationService } from '../../services/donationService'
 import { buildInventorySummary } from '../../services/inventoryService'
+import type { Distribution } from '../../types/distribution'
 import type {
   Donation,
   DonationAvailability,
@@ -60,6 +62,7 @@ export function DonationsPage() {
   const filterIdPrefix = useId()
 
   const [donations, setDonations] = useState<Donation[] | null>(null)
+  const [distributions, setDistributions] = useState<Distribution[]>([])
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null)
   const [isInitialLoading, setIsInitialLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -85,13 +88,16 @@ export function DonationsPage() {
     const currentSeq = ++sequenceRef.current
     inFlightRef.current = true
 
-    donationService
-      .getDonations()
-      .then((records) => {
+    Promise.all([
+      donationService.getDonations(),
+      distributionService.getDistributions(),
+    ])
+      .then(([records, distRecords]) => {
         if (!mountedRef.current || currentSeq !== sequenceRef.current) {
           return
         }
         setDonations(records)
+        setDistributions(distRecords)
         setLastRefreshedAt(new Date().toISOString())
         setLoadError(null)
       })
@@ -127,11 +133,15 @@ export function DonationsPage() {
     setIsRefreshing(true)
 
     try {
-      const records = await donationService.getDonations()
+      const [records, distRecords] = await Promise.all([
+        donationService.getDonations(),
+        distributionService.getDistributions(),
+      ])
       if (!mountedRef.current || currentSeq !== sequenceRef.current) {
         return
       }
       setDonations(records)
+      setDistributions(distRecords)
       setLastRefreshedAt(new Date().toISOString())
       setLoadError(null)
     } catch (error) {
@@ -191,8 +201,8 @@ export function DonationsPage() {
   }
 
   const inventory = useMemo(
-    () => buildInventorySummary(donations ?? []),
-    [donations],
+    () => buildInventorySummary(donations ?? [], distributions),
+    [donations, distributions],
   )
 
   const filteredDonations = useMemo(() => {
@@ -388,7 +398,7 @@ export function DonationsPage() {
               <MetricCard
                 label="Verified Available Units"
                 value={inventory.totals.totalVerifiedAvailableUnits}
-                helperText={`Across ${inventory.totals.verifiedDonationCount} verified donations (demo only; not real stock).`}
+                helperText={`Remaining unallocated across ${inventory.totals.verifiedDonationCount} verified donations (${inventory.totals.totalAllocatedUnits} allocated, ${inventory.totals.totalDispatchedUnits} dispatched, ${inventory.totals.totalDeliveredUnits} delivered).`}
                 icon={CheckCircle2}
                 accent="emerald"
               />
@@ -725,52 +735,73 @@ export function DonationsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filteredDonations.map((donation) => (
-                      <tr key={donation.id} className="align-top">
-                        <td className="py-3 pr-3">
-                          <p className="font-mono text-xs break-all text-muted">
-                            {donation.id}
-                          </p>
-                          <p className="mt-1 text-[11px] text-muted">
-                            {formatDisplayDate(donation.created_at)}
-                          </p>
-                        </td>
-                        <td className="py-3 pr-3 font-medium break-words text-navy">
-                          {donation.donor_name}
-                        </td>
-                        <td className="py-3 pr-3 break-words text-slate-700">
-                          {donation.locality}, {donation.city}
-                        </td>
-                        <td className="py-3 pr-3 text-xs text-slate-700">
-                          {donation.items
-                            .map(
-                              (item) =>
-                                `${ITEM_LABEL_BY_TYPE[item.item_type]} ×${item.quantity}`,
-                            )
-                            .join(', ')}
-                        </td>
-                        <td className="py-3 pr-3 text-xs text-slate-700">
-                          {CONDITION_LABEL[donation.condition]}
-                        </td>
-                        <td className="py-3 pr-3 text-xs text-slate-700">
-                          {AVAILABILITY_LABEL[donation.availability]}
-                        </td>
-                        <td className="py-3 pr-3">
-                          <Badge variant={DONATION_STATUS_BADGE[donation.status]}>
-                            {DONATION_STATUS_LABEL[donation.status]}
-                          </Badge>
-                        </td>
-                        <td className="py-3 text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenDetails(donation.id)}
-                          >
-                            Details
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredDonations.map((donation) => {
+                      const consumption =
+                        inventory.donationConsumption[donation.id]
+                      const consumedUnits = consumption
+                        ? consumption.allocatedUnits +
+                          consumption.dispatchedUnits +
+                          consumption.deliveredUnits
+                        : 0
+
+                      return (
+                        <tr key={donation.id} className="align-top">
+                          <td className="py-3 pr-3">
+                            <p className="font-mono text-xs break-all text-muted">
+                              {donation.id}
+                            </p>
+                            <p className="mt-1 text-[11px] text-muted">
+                              {formatDisplayDate(donation.created_at)}
+                            </p>
+                          </td>
+                          <td className="py-3 pr-3 font-medium break-words text-navy">
+                            {donation.donor_name}
+                          </td>
+                          <td className="py-3 pr-3 break-words text-slate-700">
+                            {donation.locality}, {donation.city}
+                          </td>
+                          <td className="py-3 pr-3 text-xs text-slate-700">
+                            <p>
+                              {donation.items
+                                .map(
+                                  (item) =>
+                                    `${ITEM_LABEL_BY_TYPE[item.item_type]} ×${item.quantity}`,
+                                )
+                                .join(', ')}
+                            </p>
+                            {consumption && consumedUnits > 0 ? (
+                              <p className="mt-1 text-[11px] font-medium text-primary-hover">
+                                {consumption.remainingAvailableUnits} of{' '}
+                                {consumption.originalUnits} available (
+                                {consumption.allocatedUnits} alloc,{' '}
+                                {consumption.dispatchedUnits} disp,{' '}
+                                {consumption.deliveredUnits} deliv)
+                              </p>
+                            ) : null}
+                          </td>
+                          <td className="py-3 pr-3 text-xs text-slate-700">
+                            {CONDITION_LABEL[donation.condition]}
+                          </td>
+                          <td className="py-3 pr-3 text-xs text-slate-700">
+                            {AVAILABILITY_LABEL[donation.availability]}
+                          </td>
+                          <td className="py-3 pr-3">
+                            <Badge variant={DONATION_STATUS_BADGE[donation.status]}>
+                              {DONATION_STATUS_LABEL[donation.status]}
+                            </Badge>
+                          </td>
+                          <td className="py-3 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenDetails(donation.id)}
+                            >
+                              Details
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

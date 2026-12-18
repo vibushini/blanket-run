@@ -3,6 +3,7 @@ import type {
   ResourceComparisonItem,
   UrgencyBreakdownItem,
 } from '../types/dashboard'
+import type { Distribution } from '../types/distribution'
 import type { Donation } from '../types/donation'
 import type {
   ReliefRequest,
@@ -10,6 +11,11 @@ import type {
   UrgencyLevel,
 } from '../types/relief'
 import { RESOURCE_ITEM_OPTIONS } from '../types/relief'
+import {
+  applyEffectiveRequestStatuses,
+  getEffectiveRequestState,
+} from '../utils/allocationLedger'
+import { readStoredDistributionsStrict } from './distributionStorage'
 import { donationService } from './donationService'
 import type { DonationService } from './donationService'
 import { buildInventorySummary } from './inventoryService'
@@ -23,12 +29,13 @@ import type { ReliefService } from './reliefService'
  * - getDashboardSummary() -> GET /api/dashboard
  *
  * Aggregation rules applied in the client-side mock layer:
- * - Outstanding relief demand excludes `completed`, `cancelled`, and
- *   `dispatched` requests.
- * - Unallocated supply excludes `cancelled` and `allocated` donations, and
- *   preserves separate counts for `pledged`, `received` (unverified), and
- *   `verified` (available) units so they are not treated as interchangeable.
- * - Initial values before status updates match Phase 5D totals identically.
+ * - Effective request status is derived from the distribution ledger
+ *   (dispatched distribution -> dispatched; delivered distribution -> completed).
+ * - Unallocated demand excludes `completed`, `cancelled`, `dispatched`, and
+ *   requests that currently have an active `allocated` distribution.
+ * - Unallocated supply uses remaining unallocated verified units (after
+ *   deducting allocated, dispatched, and delivered distribution quantities) plus
+ *   unverified pledged/received units, preserving separate status buckets.
  */
 export interface DashboardService {
   getDashboardSummary(): Promise<DashboardSummary>
@@ -44,11 +51,18 @@ const URGENCY_DISPLAY_ORDER: readonly {
   { level: 'low', label: 'Low' },
 ]
 
-export function isActiveReliefRequest(request: ReliefRequest): boolean {
+export function isActiveReliefRequest(
+  request: ReliefRequest,
+  distributions: readonly Distribution[] = [],
+): boolean {
+  const effective = getEffectiveRequestState(request, distributions)
+  if (effective.hasActiveAllocation) {
+    return false
+  }
   return (
-    request.status !== 'completed' &&
-    request.status !== 'cancelled' &&
-    request.status !== 'dispatched'
+    effective.effectiveStatus !== 'completed' &&
+    effective.effectiveStatus !== 'cancelled' &&
+    effective.effectiveStatus !== 'dispatched'
   )
 }
 
@@ -84,9 +98,27 @@ function compareByCreatedAtDesc(
 export function buildDashboardSummary(
   requests: readonly ReliefRequest[],
   donations: readonly Donation[],
-  refreshedAt: string = new Date().toISOString(),
+  distributionsOrRefreshedAt: readonly Distribution[] | string = [],
+  maybeRefreshedAt?: string,
 ): DashboardSummary {
-  const activeRequests = requests.filter(isActiveReliefRequest)
+  const distributions: readonly Distribution[] = Array.isArray(
+    distributionsOrRefreshedAt,
+  )
+    ? distributionsOrRefreshedAt
+    : []
+  const refreshedAt =
+    typeof distributionsOrRefreshedAt === 'string'
+      ? distributionsOrRefreshedAt
+      : (maybeRefreshedAt ?? new Date().toISOString())
+
+  const effectiveRequests = applyEffectiveRequestStatuses(requests, distributions)
+  const activeUnallocatedRequests = requests.filter((req) =>
+    isActiveReliefRequest(req, distributions),
+  )
+  const allocatedReliefRequests = requests.filter((req) => {
+    const state = getEffectiveRequestState(req, distributions)
+    return state.activeDistribution?.status === 'allocated'
+  }).length
   const activeDonations = donations.filter(isActiveDonationPledge)
 
   const requestedByType: Record<ResourceItemType, number> = {
@@ -96,13 +128,13 @@ export function buildDashboardSummary(
     winter_kit: 0,
   }
 
-  for (const request of activeRequests) {
+  for (const request of activeUnallocatedRequests) {
     for (const item of request.items) {
       requestedByType[item.item_type] += item.quantity
     }
   }
 
-  const inventorySummary = buildInventorySummary(donations)
+  const inventorySummary = buildInventorySummary(donations, distributions)
   const inventoryByType = new Map(
     inventorySummary.categories.map((cat) => [cat.itemType, cat]),
   )
@@ -139,11 +171,11 @@ export function buildDashboardSummary(
     low: 0,
   }
 
-  for (const request of activeRequests) {
+  for (const request of activeUnallocatedRequests) {
     urgencyCounts[request.urgency] += 1
   }
 
-  const totalActiveRequests = activeRequests.length
+  const totalActiveRequests = activeUnallocatedRequests.length
   const urgencyBreakdown: UrgencyBreakdownItem[] = URGENCY_DISPLAY_ORDER.map(
     ({ level, label }) => {
       const count = urgencyCounts[level]
@@ -160,25 +192,25 @@ export function buildDashboardSummary(
     },
   )
 
-  const peopleRepresented = activeRequests.reduce(
+  const peopleRepresented = activeUnallocatedRequests.reduce(
     (sum, request) => sum + request.people_count,
     0,
   )
 
-  const totalRequestedQuantity = activeRequests.reduce(
+  const totalRequestedQuantity = activeUnallocatedRequests.reduce(
     (sum, request) => sum + sumItemQuantities(request.items),
     0,
   )
 
-  const totalPledgedQuantity = activeDonations.reduce(
-    (sum, donation) => sum + sumItemQuantities(donation.items),
-    0,
-  )
+  const totalPledgedQuantity =
+    inventorySummary.totals.totalPledgedUnits +
+    inventorySummary.totals.totalReceivedUnverifiedUnits +
+    inventorySummary.totals.totalVerifiedAvailableUnits
 
   const highAndCriticalRequests =
     urgencyCounts.critical + urgencyCounts.high
 
-  const recentRequests = [...requests]
+  const recentRequests = [...effectiveRequests]
     .sort(compareByCreatedAtDesc)
     .slice(0, 5)
 
@@ -190,12 +222,16 @@ export function buildDashboardSummary(
     lastRefreshedAt: refreshedAt,
     kpis: {
       activeReliefRequests: totalActiveRequests,
+      allocatedReliefRequests,
       totalStoredRequests: requests.length,
       peopleRepresented,
       totalRequestedQuantity,
       activeDonationPledges: activeDonations.length,
       totalStoredDonations: donations.length,
       totalPledgedQuantity,
+      allocatedUnits: inventorySummary.totals.totalAllocatedUnits,
+      dispatchedUnits: inventorySummary.totals.totalDispatchedUnits,
+      deliveredUnits: inventorySummary.totals.totalDeliveredUnits,
       highAndCriticalRequests,
     },
     resourceComparison,
@@ -208,15 +244,17 @@ export function buildDashboardSummary(
 export function createDashboardService(
   reliefSvc: ReliefService = reliefService,
   donationSvc: DonationService = donationService,
+  getDistributions: () => Promise<Distribution[]> | Distribution[] = readStoredDistributionsStrict,
 ): DashboardService {
   return {
     async getDashboardSummary(): Promise<DashboardSummary> {
-      const [requests, donations] = await Promise.all([
+      const [requests, donations, distributions] = await Promise.all([
         reliefSvc.getReliefRequests(),
         donationSvc.getDonations(),
+        Promise.resolve(getDistributions()),
       ])
 
-      return buildDashboardSummary(requests, donations)
+      return buildDashboardSummary(requests, donations, distributions)
     },
   }
 }

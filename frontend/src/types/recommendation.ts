@@ -1,3 +1,4 @@
+import type { DistributionStatus } from './distribution'
 import type {
   RequestStatus,
   RequesterType,
@@ -79,6 +80,8 @@ export interface AiRecommendation {
   source_snapshot: RecommendationSourceSnapshot
   is_stale?: boolean
   stale_reason?: string
+  linked_distribution_id?: string
+  linked_distribution_status?: DistributionStatus
 }
 
 export interface ResourceShortageSummaryItem {

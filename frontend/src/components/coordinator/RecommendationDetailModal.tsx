@@ -8,6 +8,8 @@ import type { RequestStatus } from '../../types/relief'
 import {
   COVERAGE_STATUS_BADGE,
   COVERAGE_STATUS_LABEL,
+  DISTRIBUTION_STATUS_BADGE,
+  DISTRIBUTION_STATUS_LABEL,
   ITEM_LABEL_BY_TYPE,
   RECOMMENDATION_SOURCE_LABEL,
   REQUESTER_TYPE_LABEL,
@@ -309,6 +311,23 @@ export function RecommendationDetailModal({
           <Badge variant={REQUEST_STATUS_BADGE[effectiveRequestStatus]}>
             Request: {REQUEST_STATUS_LABEL[effectiveRequestStatus]}
           </Badge>
+          {recommendation.linked_distribution_status ? (
+            <Badge
+              variant={
+                DISTRIBUTION_STATUS_BADGE[
+                  recommendation.linked_distribution_status
+                ]
+              }
+            >
+              Distribution:{' '}
+              {
+                DISTRIBUTION_STATUS_LABEL[
+                  recommendation.linked_distribution_status
+                ]
+              }{' '}
+              ({recommendation.linked_distribution_id})
+            </Badge>
+          ) : null}
           {recommendation.is_stale ? (
             <Badge variant="warning">Stale</Badge>
           ) : null}

@@ -7,7 +7,9 @@ import type {
   UrgencyLevel,
 } from '../types/relief'
 
+import { getEffectiveRequestState } from '../utils/allocationLedger'
 import { isValidRequestTransition } from '../utils/statusTransitions'
+import { readStoredDistributionsStrict } from './distributionStorage'
 
 /**
  * Service contract for relief requests.
@@ -246,9 +248,18 @@ const localMockReliefService: ReliefService = {
     }
 
     const current = existing[targetIndex]
-    if (!isValidRequestTransition(current.status, nextStatus)) {
+    const distributions = readStoredDistributionsStrict()
+    const effective = getEffectiveRequestState(current, distributions)
+
+    if (effective.activeDistribution) {
       throw new ReliefServiceError(
-        `Status transition from "${current.status}" to "${nextStatus}" is not permitted.`,
+        `Relief request "${id}" has an active distribution (${effective.activeDistribution.id}, status "${effective.activeDistribution.status}"). Cancel the pre-dispatch distribution first before changing request status.`,
+      )
+    }
+
+    if (!isValidRequestTransition(effective.effectiveStatus, nextStatus)) {
+      throw new ReliefServiceError(
+        `Status transition from "${effective.effectiveStatus}" to "${nextStatus}" is not permitted.`,
       )
     }
 
