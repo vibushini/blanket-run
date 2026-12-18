@@ -41,11 +41,11 @@ const QUICK_NAV_ITEMS: readonly QuickNavLinkItem[] = [
   {
     title: 'AI Recommendations',
     description:
-      'Planned human-reviewed triage and matching workspace (AI not connected).',
+      'Deterministic demo matching against verified inventory with human review.',
     to: '/coordinator/ai-recommendations',
     icon: Sparkles,
-    statusLabel: 'Scaffold • Upcoming',
-    statusVariant: 'neutral',
+    statusLabel: 'Active • Local Demo',
+    statusVariant: 'info',
   },
   {
     title: 'Distribution Tracking',
@@ -67,9 +67,9 @@ export function QuickNavigation() {
         </h2>
         <p className="text-xs text-muted sm:text-sm">
           Navigate to other coordinator workspace sections. Overview, Relief
-          Requests, and Donations &amp; Inventory run on browser-local demo
-          data; AI Recommendations and Distribution Tracking remain upcoming
-          scaffolds.
+          Requests, Donations &amp; Inventory, and AI Recommendations run on
+          browser-local demo data; Distribution Tracking remains an upcoming
+          scaffold.
         </p>
       </div>
 

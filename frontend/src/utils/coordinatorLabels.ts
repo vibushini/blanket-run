@@ -6,6 +6,11 @@ import type {
   ResourceCondition,
 } from '../types/donation'
 import type {
+  CoverageClassification,
+  RecommendationReviewStatus,
+  RecommendationSource,
+} from '../types/recommendation'
+import type {
   RequestStatus,
   RequesterType,
   ResourceItemType,
@@ -105,4 +110,39 @@ export const DONATION_STATUS_BADGE: Record<
   verified: 'success',
   allocated: 'info',
   cancelled: 'danger',
+}
+
+export const COVERAGE_STATUS_LABEL: Record<CoverageClassification, string> = {
+  fully_matched: 'Fully Matched',
+  partially_matched: 'Partially Matched',
+  no_verified_match: 'No Verified Match',
+}
+
+export const COVERAGE_STATUS_BADGE: Record<
+  CoverageClassification,
+  'success' | 'warning' | 'danger'
+> = {
+  fully_matched: 'success',
+  partially_matched: 'warning',
+  no_verified_match: 'danger',
+}
+
+export const REVIEW_STATUS_LABEL: Record<RecommendationReviewStatus, string> = {
+  pending: 'Pending Review',
+  accepted: 'Accepted',
+  rejected: 'Rejected',
+}
+
+export const REVIEW_STATUS_BADGE: Record<
+  RecommendationReviewStatus,
+  'warning' | 'success' | 'danger'
+> = {
+  pending: 'warning',
+  accepted: 'success',
+  rejected: 'danger',
+}
+
+export const RECOMMENDATION_SOURCE_LABEL: Record<RecommendationSource, string> = {
+  deterministic_mock: 'Deterministic Mock Engine',
+  backend_ai: 'Backend AI Service',
 }
