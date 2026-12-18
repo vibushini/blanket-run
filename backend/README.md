@@ -56,7 +56,19 @@ python -c "from backend.app.db.session import init_db; init_db()"
 - `GET /api/requests/{request_id}` (`200 OK` | `404 Not Found`): Retrieve a single relief request.
 - `PATCH /api/requests/{request_id}/status` (`200 OK` | `404` | `409 Conflict`): Permitted transitions only (`submitted -> in_review`, `submitted -> cancelled`, `in_review -> cancelled`). Direct `approved`, `dispatched`, `completed`, and reopening `cancelled` requests are blocked.
 
-## Implemented Donation & Inventory Endpoints (Phase 5)
+## Deterministic Resource Matching Engine (Phase 6)
+
+Implemented in `backend/app/services/matching_service.py` with typed schemas in `backend/app/schemas/matching.py`:
+
+- **Strictly Read-Only:** Reads `submitted`/`in_review` requests and `InventoryLot`s (`available_qty = verified_qty - reserved_qty - distributed_qty > 0`) using loaded request and inventory data with an in-memory stock budget. Never mutates DB state or calls external AI.
+- **Prioritization:** Urgency tier (`critical > high > medium > low`) dominates bounded secondary weights (`people_count`, request age, outstanding volume) so higher urgency is never overridden. Ties break deterministically by `created_at ASC, id ASC`.
+- **Location Preference:** Prefers `same_locality` > `same_city` > `nonlocal` via case-insensitive string matching (not geographic distance calculation).
+- **Strands Integration:** `run_deterministic_matching()` and `match_single_request()` are ready to back Phase 7 read-only Strands `@tool` functions.
+
+- **Outstanding Demand:** Requests with no outstanding quantities are excluded.
+- **Snapshot Limitation:** Concurrent database-level snapshot consistency is not guaranteed. Future approval must revalidate stock atomically.
+
+## Implemented Donation and Inventory Endpoints
 
 - `POST /api/donations` (`201 Created`): Create a synthetic donation pledge (`status="pledged"`, unverified offer, not physical inventory).
 - `GET /api/donations` (`200 OK`): List donations ordered newest first (bare JSON array).
