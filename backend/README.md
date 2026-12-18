@@ -56,11 +56,26 @@ python -c "from backend.app.db.session import init_db; init_db()"
 - `GET /api/requests/{request_id}` (`200 OK` | `404 Not Found`): Retrieve a single relief request.
 - `PATCH /api/requests/{request_id}/status` (`200 OK` | `404` | `409 Conflict`): Permitted transitions only (`submitted -> in_review`, `submitted -> cancelled`, `in_review -> cancelled`). Direct `approved`, `dispatched`, `completed`, and reopening `cancelled` requests are blocked.
 
-## Implemented Donation Endpoints (Phase 5A)
+## Implemented Donation & Inventory Endpoints (Phase 5)
 
 - `POST /api/donations` (`201 Created`): Create a synthetic donation pledge (`status="pledged"`, unverified offer, not physical inventory).
 - `GET /api/donations` (`200 OK`): List donations ordered newest first (bare JSON array).
 - `GET /api/donations/{donation_id}` (`200 OK` | `404 Not Found`): Retrieve a single donation.
+- `PATCH /api/donations/{donation_id}/status` (`200 OK` | `404` | `409 Conflict`): Transition `pledged -> received`, `received -> verified` (requires explicit `verified_items`, creates `InventoryLot` + `InventoryMovement` for positive quantities), or `pledged/received -> cancelled`.
+- `GET /api/inventory` (`200 OK`): Category-level and overall inventory summary (`pledged_qty`, `received_unverified_qty`, `verified_qty`, `reserved_qty`, `distributed_qty`, `available_qty`) plus `donation_status_counts`.
+- `GET /api/inventory/lots` (`200 OK`): List verified physical inventory lots.
+
+Example `PATCH /api/donations/{donation_id}/status` verification payload:
+
+```json
+{
+  "status": "verified",
+  "verified_items": [
+    { "item_type": "blanket", "quantity_verified": 7 },
+    { "item_type": "winter_coat", "quantity_verified": 0 }
+  ]
+}
+```
 
 Example synthetic `POST /api/requests` payload:
 

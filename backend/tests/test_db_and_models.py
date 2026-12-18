@@ -9,7 +9,7 @@ from backend.app.models.relief import ReliefRequest, ReliefRequestItem
 from backend.app.services.audit_service import record_audit_event
 
 
-def test_only_five_phase3_tables_created(db_session: Session) -> None:
+def test_phase5_tables_created(db_session: Session) -> None:
     inspector = inspect(db_session.get_bind())
     tables = set(inspector.get_table_names())
     assert tables == {
@@ -18,6 +18,8 @@ def test_only_five_phase3_tables_created(db_session: Session) -> None:
         "donations",
         "donation_items",
         "audit_events",
+        "inventory_lots",
+        "inventory_movements",
     }
 
 

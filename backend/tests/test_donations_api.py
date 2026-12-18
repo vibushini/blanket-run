@@ -56,9 +56,11 @@ def test_create_donation_success(
     assert body["created_at"].endswith("Z")
     assert body["updated_at"].endswith("Z")
     assert body["items"] == [
-        {"item_type": "winter_coat", "quantity": 15},
-        {"item_type": "blanket", "quantity": 20},
+        {"item_type": "winter_coat", "quantity": 15, "quantity_verified": None},
+        {"item_type": "blanket", "quantity": 20, "quantity_verified": None},
     ]
+    assert body["received_at"] is None
+    assert body["verified_at"] is None
 
     db_donation = db_session.get(Donation, body["id"])
     assert db_donation is not None
