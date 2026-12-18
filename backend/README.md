@@ -43,6 +43,36 @@ python -m pytest backend/tests -q
 
 ## Database Initialization
 
+Before calling database-backed endpoints locally, initialize the SQLite schema explicitly from the repository root:
+
+```powershell
+python -c "from backend.app.db.session import init_db; init_db()"
+```
+
+## Implemented Relief Request Endpoints
+
+- `POST /api/requests` (`201 Created`): Create a synthetic relief request (`status="submitted"`, `ai_assessment` omitted when unassessed).
+- `GET /api/requests` (`200 OK`): List relief requests ordered newest first (bare JSON array).
+- `GET /api/requests/{request_id}` (`200 OK` | `404 Not Found`): Retrieve a single relief request.
+- `PATCH /api/requests/{request_id}/status` (`200 OK` | `404` | `409 Conflict`): Permitted transitions only (`submitted -> in_review`, `submitted -> cancelled`, `in_review -> cancelled`). Direct `approved`, `dispatched`, `completed`, and reopening `cancelled` requests are blocked.
+
+Example synthetic `POST /api/requests` payload:
+
+```json
+{
+  "requester_name": "Demo Community Warming Hub",
+  "requester_type": "shelter",
+  "city": "Demo City",
+  "locality": "North Market District",
+  "people_count": 24,
+  "items": [{ "item_type": "blanket", "quantity": 30 }],
+  "urgency": "high",
+  "notes": "Synthetic demo request"
+}
+```
+
+## Database Initialization
+
 The default database is backend/data/blanket_run.db.
 
 Initialize the database from the repository root:

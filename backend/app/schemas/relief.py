@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -60,6 +60,12 @@ class CreateReliefRequestPayload(BaseModel):
         return items
 
 
+class ReliefRequestStatusUpdatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["in_review", "cancelled"]
+
+
 class ProvisionalAiAssessment(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -85,7 +91,7 @@ class ReliefRequestResponse(BaseModel):
     ai_assessment: ProvisionalAiAssessment | None = None
 
     @model_serializer(mode="wrap")
-    def _omit_none_ai_assessment(self, handler: Any) -> dict[str, Any]:
+    def _omit_none_ai_assessment(self, handler: Any):
         data: dict[str, Any] = handler(self)
         if data.get("ai_assessment") is None:
             data.pop("ai_assessment", None)
