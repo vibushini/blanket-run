@@ -12,6 +12,7 @@ import type {
 import { RESOURCE_ITEM_OPTIONS } from '../types/relief'
 import { donationService } from './donationService'
 import type { DonationService } from './donationService'
+import { buildInventorySummary } from './inventoryService'
 import { reliefService } from './reliefService'
 import type { ReliefService } from './reliefService'
 
@@ -22,10 +23,12 @@ import type { ReliefService } from './reliefService'
  * - getDashboardSummary() -> GET /api/dashboard
  *
  * Aggregation rules applied in the client-side mock layer:
- * - Active relief demand excludes records with status `completed` or `cancelled`.
- * - Active donation pledges exclude records with status `cancelled`.
- * - Pledged donations remain unverified offers and are never counted as
- *   confirmed physical inventory.
+ * - Outstanding relief demand excludes `completed`, `cancelled`, and
+ *   `dispatched` requests.
+ * - Unallocated supply excludes `cancelled` and `allocated` donations, and
+ *   preserves separate counts for `pledged`, `received` (unverified), and
+ *   `verified` (available) units so they are not treated as interchangeable.
+ * - Initial values before status updates match Phase 5D totals identically.
  */
 export interface DashboardService {
   getDashboardSummary(): Promise<DashboardSummary>
@@ -42,11 +45,15 @@ const URGENCY_DISPLAY_ORDER: readonly {
 ]
 
 export function isActiveReliefRequest(request: ReliefRequest): boolean {
-  return request.status !== 'completed' && request.status !== 'cancelled'
+  return (
+    request.status !== 'completed' &&
+    request.status !== 'cancelled' &&
+    request.status !== 'dispatched'
+  )
 }
 
 export function isActiveDonationPledge(donation: Donation): boolean {
-  return donation.status !== 'cancelled'
+  return donation.status !== 'cancelled' && donation.status !== 'allocated'
 }
 
 export function sumItemQuantities(
@@ -95,31 +102,33 @@ export function buildDashboardSummary(
     }
   }
 
-  const pledgedByType: Record<ResourceItemType, number> = {
-    blanket: 0,
-    winter_coat: 0,
-    thermal_wear: 0,
-    winter_kit: 0,
-  }
-
-  for (const donation of activeDonations) {
-    for (const item of donation.items) {
-      pledgedByType[item.item_type] += item.quantity
-    }
-  }
+  const inventorySummary = buildInventorySummary(donations)
+  const inventoryByType = new Map(
+    inventorySummary.categories.map((cat) => [cat.itemType, cat]),
+  )
 
   const resourceComparison: ResourceComparisonItem[] =
     RESOURCE_ITEM_OPTIONS.map((option) => {
       const requestedQuantity = requestedByType[option.value]
-      const pledgedQuantity = pledgedByType[option.value]
+      const catInventory = inventoryByType.get(option.value)
+      const pledgedUnits = catInventory?.pledgedUnits ?? 0
+      const receivedUnverifiedUnits =
+        catInventory?.receivedUnverifiedUnits ?? 0
+      const verifiedAvailableUnits = catInventory?.verifiedAvailableUnits ?? 0
+      const totalUnallocatedSupply =
+        pledgedUnits + receivedUnverifiedUnits + verifiedAvailableUnits
+
       return {
         itemType: option.value,
         label: option.label,
         description: option.description,
         requestedQuantity,
-        pledgedQuantity,
-        shortfall: Math.max(requestedQuantity - pledgedQuantity, 0),
-        surplus: Math.max(pledgedQuantity - requestedQuantity, 0),
+        pledgedQuantity: totalUnallocatedSupply,
+        pledgedUnits,
+        receivedUnverifiedUnits,
+        verifiedAvailableUnits,
+        shortfall: Math.max(requestedQuantity - totalUnallocatedSupply, 0),
+        surplus: Math.max(totalUnallocatedSupply - requestedQuantity, 0),
       }
     })
 

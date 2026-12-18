@@ -21,12 +21,13 @@ export function ResourceComparison({ items }: ResourceComparisonProps) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-navy sm:text-lg">
-            Resource Demand vs. Pledged Supply
+            Resource Demand vs. Unallocated Supply
           </h2>
           <p className="text-xs leading-relaxed text-muted sm:text-sm">
-            Comparison across active relief requests and active donation
-            pledges. Pledged supply is not confirmed physical inventory and does
-            not guarantee fulfillment.
+            Potential comparison across outstanding requests and unallocated
+            donations (pledged, received, and verified; excluding cancelled and
+            allocated). Pledged or unverified items are not confirmed inventory
+            and do not guarantee fulfillment.
           </p>
         </div>
 
@@ -43,7 +44,7 @@ export function ResourceComparison({ items }: ResourceComparisonProps) {
               className="h-2.5 w-2.5 rounded-xs bg-primary"
               aria-hidden="true"
             />
-            <span>Pledged (unverified)</span>
+            <span>Unallocated Supply</span>
           </span>
         </div>
       </div>
@@ -118,7 +119,7 @@ export function ResourceComparison({ items }: ResourceComparisonProps) {
 
                 <div className="flex items-center gap-3">
                   <span className="w-20 shrink-0 text-xs font-medium text-slate-700">
-                    Pledged
+                    Supply
                   </span>
                   <div className="h-3 flex-1 overflow-hidden rounded-pill bg-slate-200">
                     <div
@@ -130,6 +131,21 @@ export function ResourceComparison({ items }: ResourceComparisonProps) {
                     {item.pledgedQuantity.toLocaleString()}
                   </span>
                 </div>
+
+                <p className="pt-0.5 text-[11px] text-muted">
+                  Breakdown — Pledged:{' '}
+                  <span className="font-mono font-medium text-navy">
+                    {item.pledgedUnits.toLocaleString()}
+                  </span>{' '}
+                  • Received (unverified):{' '}
+                  <span className="font-mono font-medium text-navy">
+                    {item.receivedUnverifiedUnits.toLocaleString()}
+                  </span>{' '}
+                  • Verified available:{' '}
+                  <span className="font-mono font-medium text-emerald-800">
+                    {item.verifiedAvailableUnits.toLocaleString()}
+                  </span>
+                </p>
               </div>
             </div>
           )

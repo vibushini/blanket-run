@@ -16,24 +16,27 @@ interface QuickNavLinkItem {
   to: string
   icon: LucideIcon
   statusLabel: string
+  statusVariant: 'info' | 'neutral'
 }
 
 const QUICK_NAV_ITEMS: readonly QuickNavLinkItem[] = [
   {
     title: 'Relief Requests Queue',
     description:
-      'Dedicated triage and filtering table for incoming community requests.',
+      'Review, filter, inspect, and update statuses for incoming relief requests.',
     to: '/coordinator/requests',
     icon: ClipboardList,
-    statusLabel: 'Scaffold • Upcoming',
+    statusLabel: 'Active • Local Demo',
+    statusVariant: 'info',
   },
   {
     title: 'Donations & Inventory',
     description:
-      'Pledge verification and confirmed hub inventory management module.',
+      'Manage donation pledges, verify receipts, and inspect inventory status buckets.',
     to: '/coordinator/donations',
     icon: Package,
-    statusLabel: 'Scaffold • Upcoming',
+    statusLabel: 'Active • Local Demo',
+    statusVariant: 'info',
   },
   {
     title: 'AI Recommendations',
@@ -42,6 +45,7 @@ const QUICK_NAV_ITEMS: readonly QuickNavLinkItem[] = [
     to: '/coordinator/ai-recommendations',
     icon: Sparkles,
     statusLabel: 'Scaffold • Upcoming',
+    statusVariant: 'neutral',
   },
   {
     title: 'Distribution Tracking',
@@ -50,6 +54,7 @@ const QUICK_NAV_ITEMS: readonly QuickNavLinkItem[] = [
     to: '/coordinator/distributions',
     icon: Truck,
     statusLabel: 'Scaffold • Upcoming',
+    statusVariant: 'neutral',
   },
 ]
 
@@ -61,9 +66,10 @@ export function QuickNavigation() {
           Quick Navigation
         </h2>
         <p className="text-xs text-muted sm:text-sm">
-          Navigate to other coordinator workspace sections. The overview
-          dashboard is active with local demo data; the linked sub-modules
-          below remain scaffolds under development.
+          Navigate to other coordinator workspace sections. Overview, Relief
+          Requests, and Donations &amp; Inventory run on browser-local demo
+          data; AI Recommendations and Distribution Tracking remain upcoming
+          scaffolds.
         </p>
       </div>
 
@@ -81,7 +87,7 @@ export function QuickNavigation() {
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-navy group-hover:border-orange-200 group-hover:text-primary-hover">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <Badge variant="neutral">{item.statusLabel}</Badge>
+                  <Badge variant={item.statusVariant}>{item.statusLabel}</Badge>
                 </div>
 
                 <h3 className="text-sm font-semibold text-navy">

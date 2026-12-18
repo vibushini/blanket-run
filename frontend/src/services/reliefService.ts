@@ -7,18 +7,25 @@ import type {
   UrgencyLevel,
 } from '../types/relief'
 
+import { isValidRequestTransition } from '../utils/statusTransitions'
+
 /**
  * Service contract for relief requests.
  *
- * Future FastAPI integration mapping (provisional):
+ * Future FastAPI integration mapping (provisional; requires backend agreement):
  * - createReliefRequest(payload) -> POST /api/requests
  * - getReliefRequests() -> GET /api/requests
+ * - updateReliefRequestStatus(id, status) -> PATCH /api/requests/{id}/status
  */
 export interface ReliefService {
   createReliefRequest(
     payload: CreateReliefRequestPayload,
   ): Promise<ReliefRequest>
   getReliefRequests(): Promise<ReliefRequest[]>
+  updateReliefRequestStatus(
+    id: string,
+    status: RequestStatus,
+  ): Promise<ReliefRequest>
 }
 
 export class ReliefServiceError extends Error {
@@ -83,6 +90,8 @@ function isValidStoredRequest(value: unknown): value is ReliefRequest {
   if (
     typeof candidate.id !== 'string' ||
     typeof candidate.created_at !== 'string' ||
+    (candidate.updated_at !== undefined &&
+      typeof candidate.updated_at !== 'string') ||
     typeof candidate.requester_name !== 'string' ||
     typeof candidate.city !== 'string' ||
     typeof candidate.locality !== 'string' ||
@@ -209,6 +218,53 @@ const localMockReliefService: ReliefService = {
     await delay(80)
     return readStoredRequests()
   },
+
+  async updateReliefRequestStatus(
+    id: string,
+    nextStatus: RequestStatus,
+  ): Promise<ReliefRequest> {
+    await delay(120)
+
+    if (!VALID_STATUSES.has(nextStatus)) {
+      throw new ReliefServiceError(
+        `Invalid relief request status: "${String(nextStatus)}".`,
+      )
+    }
+
+    if (nextStatus === 'dispatched' || nextStatus === 'completed') {
+      throw new ReliefServiceError(
+        `Status "${nextStatus}" cannot be assigned manually in this phase.`,
+      )
+    }
+
+    const existing = readStoredRequests()
+    const targetIndex = existing.findIndex((item) => item.id === id)
+    if (targetIndex === -1) {
+      throw new ReliefServiceError(
+        `Relief request "${id}" could not be found in demonstration storage.`,
+      )
+    }
+
+    const current = existing[targetIndex]
+    if (!isValidRequestTransition(current.status, nextStatus)) {
+      throw new ReliefServiceError(
+        `Status transition from "${current.status}" to "${nextStatus}" is not permitted.`,
+      )
+    }
+
+    const updatedRecord: ReliefRequest = {
+      ...current,
+      items: current.items.map((item) => ({ ...item })),
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    }
+
+    const nextRecords = existing.map((record, index) =>
+      index === targetIndex ? updatedRecord : record,
+    )
+    writeStoredRequests(nextRecords)
+    return updatedRecord
+  },
 }
 
 export const reliefService: ReliefService = localMockReliefService
@@ -221,4 +277,11 @@ export function createReliefRequest(
 
 export function getReliefRequests(): Promise<ReliefRequest[]> {
   return reliefService.getReliefRequests()
+}
+
+export function updateReliefRequestStatus(
+  id: string,
+  status: RequestStatus,
+): Promise<ReliefRequest> {
+  return reliefService.updateReliefRequestStatus(id, status)
 }

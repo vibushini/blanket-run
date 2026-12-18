@@ -295,35 +295,35 @@ export function CoordinatorOverviewPage() {
               <MetricCard
                 label="Active Relief Requests"
                 value={summary.kpis.activeReliefRequests}
-                helperText={`Excludes completed and cancelled requests (${summary.kpis.totalStoredRequests} total stored).`}
+                helperText={`Excludes dispatched, completed, and cancelled requests (${summary.kpis.totalStoredRequests} total stored).`}
                 icon={ClipboardList}
                 accent="navy"
               />
               <MetricCard
                 label="People in Active Requests"
                 value={summary.kpis.peopleRepresented}
-                helperText="Total people represented by active requests (assistance not yet completed)."
+                helperText="Total people represented by outstanding requests (assistance not yet completed)."
                 icon={Users}
                 accent="orange"
               />
               <MetricCard
                 label="Requested Resource Units"
                 value={summary.kpis.totalRequestedQuantity}
-                helperText="Sum of item quantities across active relief requests."
+                helperText="Sum of item quantities across outstanding relief requests."
                 icon={Layers}
                 accent="navy"
               />
               <MetricCard
-                label="Active Donation Pledges"
+                label="Active Donation Records"
                 value={summary.kpis.activeDonationPledges}
-                helperText={`Excludes cancelled pledges (${summary.kpis.totalStoredDonations} total stored; not confirmed stock).`}
+                helperText={`Pledged, received, or verified records; excludes cancelled & allocated (${summary.kpis.totalStoredDonations} total).`}
                 icon={Package}
                 accent="emerald"
               />
               <MetricCard
-                label="Pledged Resource Units"
+                label="Unallocated Supply Units"
                 value={summary.kpis.totalPledgedQuantity}
-                helperText="Total pledged item quantities (unverified offers, not received inventory)."
+                helperText="Combined pledged, received, and verified units (see Donations & Inventory for verified stock)."
                 icon={HeartHandshake}
                 accent="emerald"
               />

@@ -24,6 +24,9 @@ export interface ResourceComparisonItem {
   description: string
   requestedQuantity: number
   pledgedQuantity: number
+  pledgedUnits: number
+  receivedUnverifiedUnits: number
+  verifiedAvailableUnits: number
   shortfall: number
   surplus: number
 }

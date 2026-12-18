@@ -9,16 +9,20 @@ import type {
 } from '../types/donation'
 import type { ResourceItemType } from '../types/relief'
 
+import { isValidDonationTransition } from '../utils/statusTransitions'
+
 /**
  * Service contract for winter resource donations.
  *
- * Future FastAPI integration mapping (provisional):
+ * Future FastAPI integration mapping (provisional; requires backend agreement):
  * - createDonation(payload) -> POST /api/donations
  * - getDonations() -> GET /api/donations
+ * - updateDonationStatus(id, status) -> PATCH /api/donations/{id}/status
  */
 export interface DonationService {
   createDonation(payload: CreateDonationPayload): Promise<Donation>
   getDonations(): Promise<Donation[]>
+  updateDonationStatus(id: string, status: DonationStatus): Promise<Donation>
 }
 
 export class DonationServiceError extends Error {
@@ -101,6 +105,8 @@ function isValidStoredDonation(value: unknown): value is Donation {
   if (
     typeof candidate.id !== 'string' ||
     typeof candidate.created_at !== 'string' ||
+    (candidate.updated_at !== undefined &&
+      typeof candidate.updated_at !== 'string') ||
     typeof candidate.donor_name !== 'string' ||
     typeof candidate.city !== 'string' ||
     typeof candidate.locality !== 'string' ||
@@ -219,6 +225,53 @@ const localMockDonationService: DonationService = {
     await delay(80)
     return readStoredDonations()
   },
+
+  async updateDonationStatus(
+    id: string,
+    nextStatus: DonationStatus,
+  ): Promise<Donation> {
+    await delay(120)
+
+    if (!VALID_STATUSES.has(nextStatus)) {
+      throw new DonationServiceError(
+        `Invalid donation status: "${String(nextStatus)}".`,
+      )
+    }
+
+    if (nextStatus === 'allocated') {
+      throw new DonationServiceError(
+        'Manual allocation is not supported in this phase.',
+      )
+    }
+
+    const existing = readStoredDonations()
+    const targetIndex = existing.findIndex((item) => item.id === id)
+    if (targetIndex === -1) {
+      throw new DonationServiceError(
+        `Donation "${id}" could not be found in demonstration storage.`,
+      )
+    }
+
+    const current = existing[targetIndex]
+    if (!isValidDonationTransition(current.status, nextStatus)) {
+      throw new DonationServiceError(
+        `Status transition from "${current.status}" to "${nextStatus}" is not permitted.`,
+      )
+    }
+
+    const updatedRecord: Donation = {
+      ...current,
+      items: current.items.map((item) => ({ ...item })),
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    }
+
+    const nextRecords = existing.map((record, index) =>
+      index === targetIndex ? updatedRecord : record,
+    )
+    writeStoredDonations(nextRecords)
+    return updatedRecord
+  },
 }
 
 export const donationService: DonationService = localMockDonationService
@@ -231,4 +284,11 @@ export function createDonation(
 
 export function getDonations(): Promise<Donation[]> {
   return donationService.getDonations()
+}
+
+export function updateDonationStatus(
+  id: string,
+  status: DonationStatus,
+): Promise<Donation> {
+  return donationService.updateDonationStatus(id, status)
 }

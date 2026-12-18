@@ -54,6 +54,7 @@ export interface CreateDonationPayload {
 export interface Donation extends CreateDonationPayload {
   id: string
   created_at: string
+  updated_at?: string
   status: DonationStatus
 }
 

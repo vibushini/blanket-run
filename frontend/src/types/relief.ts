@@ -57,6 +57,7 @@ export interface ProvisionalAiAssessment {
 export interface ReliefRequest extends CreateReliefRequestPayload {
   id: string
   created_at: string
+  updated_at?: string
   status: RequestStatus
   ai_assessment?: ProvisionalAiAssessment
 }
