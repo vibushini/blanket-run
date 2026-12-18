@@ -40,3 +40,20 @@ Run the test suite from the repository root:
 ```powershell
 python -m pytest backend/tests -q
 ```
+
+## Database Initialization
+
+The default database is backend/data/blanket_run.db.
+
+Initialize the database from the repository root:
+
+    python -c "from backend.app.db.session import init_db; init_db(); print('Database initialized successfully')"
+
+SQLite uses foreign key enforcement, WAL mode and a 5000 ms busy timeout.
+
+DATABASE_URL can be overridden using backend/.env.
+
+SQLAlchemy create_all is for initial prototype schema creation only, not migrations.
+
+Local database files are excluded from Git. Use synthetic data only.
+

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     api_prefix: str = "/api"
     log_level: str = "INFO"
+    database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'blanket_run.db').as_posix()}"
     cors_origins: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
