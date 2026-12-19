@@ -186,7 +186,7 @@ def test_excludes_pledged_received_reserved_distributed_and_ineligible_requests(
         reserved_qty=4,
         distributed_qty=4,
     )
-    _add_request(db_session, status="approved", items=[("blanket", 5, 0)])
+    _add_request(db_session, status="cancelled", items=[("blanket", 5, 0)])
     eligible = _add_request(
         db_session, status="in_review", items=[("blanket", 10, 6)]
     )

@@ -1,6 +1,6 @@
 import json
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -203,7 +203,19 @@ def generate_recommendations(
 
                 if pending_existing and regenerate:
                     for old in pending_existing:
-                        old.status = "superseded"
+                        upd = db.execute(
+                            update(AiRecommendation)
+                            .where(
+                                AiRecommendation.id == old.id,
+                                AiRecommendation.status == "pending_review",
+                            )
+                            .values(status="superseded")
+                        )
+                        if upd.rowcount != 1:
+                            raise ConflictError(
+                                code="CONCURRENT_RECOMMENDATION_CONFLICT",
+                                message="Recommendation was concurrently reviewed during regeneration.",
+                            )
                         superseded_count += 1
                     db.flush()
 

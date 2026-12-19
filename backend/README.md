@@ -73,6 +73,13 @@ Implemented in `backend/app/services/matching_service.py` with typed schemas in 
   - `POST /api/recommendations/generate`: Generates `AiRecommendation` rows (`pending_review`) with truthful provenance (`strands_ollama`, `deterministic_fallback`, or `ai_disabled`). `regenerate=false` avoids duplicate `pending_review` rows; `regenerate=true` marks prior `pending_review` rows `superseded` while preserving reviewed rows.
   - `GET /api/recommendations`: Lists recommendations newest-first (optional `?status=` filter).
 
+## Human Approval, Allocations & Distributions (Phase 10)
+
+- `POST /api/recommendations/{id}/approve`: Atomically revalidates live `InventoryLot.available_qty` and remaining `outstanding_qty` inside a `BEGIN IMMEDIATE` transaction, reserves stock (`reserved_qty += qty`), creates `AllocationPlan` + `AllocationItem`s + `InventoryMovement`s, and marks the recommendation `approved` (or `modified` when `items_override` is provided).
+- `POST /api/recommendations/{id}/reject`: Marks a `pending_review` recommendation `rejected` with zero inventory impact.
+- `GET /api/allocations`: Lists `AllocationPlan`s newest-first.
+- `POST /api/distributions`, `GET /api/distributions`, `PATCH /api/distributions/{id}/status`: Schedules, dispatches (`in_transit`), delivers (`delivered` -> `reserved_qty -= qty`, `distributed_qty += qty`, marks `ReliefRequest` `completed` only when all requested quantities are delivered), or cancels (`cancelled` -> releases `reserved_qty` back to `available_qty`).
+
 - **Outstanding Demand:** Requests with no outstanding quantities are excluded.
 - **Snapshot Limitation:** Concurrent database-level snapshot consistency is not guaranteed. Future approval must revalidate stock atomically.
 
@@ -147,4 +154,31 @@ Local database files are excluded from Git. Use synthetic data only.
 - AI_ENABLED=false remains the safe default.
 - Deterministic recommendations must not be represented as
   successful AI-generated recommendations.
+
+
+## Phase 10 Verification Summary
+
+- Implemented human-approved allocation plans and distribution lifecycle.
+- Implemented atomic inventory reservation, release and delivery accounting.
+- Implemented recommendation approval, modification and rejection.
+- Implemented partial fulfillment and allocation cancellation.
+- Automated regression suite: 65 passed.
+- Live API verification: 21 successful response checks, including expected conflict responses.
+- Development SQLite database: 11 tables.
+- Database integrity check: passed.
+- Foreign key violations: zero.
+- Verified inventory conservation: 120 verified = 75 available + 0 reserved + 45 distributed.
+- Synthetic relief request completed successfully.
+- Allocation, distribution, inventory movements and audit events persisted successfully.
+
+### Verification Limitations
+
+- Independent-session conflict tests passed, but true simultaneous concurrency testing remains unverified.
+- Recommendation snapshots may become stale; approval revalidates live stock and outstanding demand.
+- Real Strands and Ollama inference and tool calling remain unverified due to laptop thermal constraints.
+- Live lifecycle verification used AI_ENABLED=false and deterministic recommendations.
+- Cancellation and rollback were verified through automated tests.
+- Minor coordinator API documentation gaps remain.
+- Authentication and RBAC are outside the current local demonstration scope.
+- AWS cloud services were not used.
 

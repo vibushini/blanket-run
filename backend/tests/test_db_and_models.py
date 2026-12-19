@@ -21,6 +21,9 @@ def test_phase9_tables_created(db_session: Session) -> None:
         "inventory_lots",
         "inventory_movements",
         "ai_recommendations",
+        "allocation_plans",
+        "allocation_items",
+        "distribution_records",
     }
 
 

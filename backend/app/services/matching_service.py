@@ -22,7 +22,12 @@ _URGENCY_TIER: dict[str, int] = {
     "low": 1,
 }
 
-_ELIGIBLE_REQUEST_STATUSES: tuple[str, ...] = ("submitted", "in_review")
+_ELIGIBLE_REQUEST_STATUSES: tuple[str, ...] = (
+    "submitted",
+    "in_review",
+    "approved",
+    "dispatched",
+)
 
 
 def _as_utc(dt: datetime) -> datetime:
