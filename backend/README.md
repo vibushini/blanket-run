@@ -65,6 +65,14 @@ Implemented in `backend/app/services/matching_service.py` with typed schemas in 
 - **Location Preference:** Prefers `same_locality` > `same_city` > `nonlocal` via case-insensitive string matching (not geographic distance calculation).
 - **Strands Integration:** `run_deterministic_matching()` and `match_single_request()` are ready to back Phase 7 read-only Strands `@tool` functions.
 
+## Strands Agent, Local Ollama & AI Recommendations (Phases 7–9)
+
+- **Read-Only Strands Tools (`backend/app/tools/relief_tools.py`):** Four `@tool` functions (`get_eligible_requests_summary`, `get_available_inventory_summary`, `get_deterministic_matching_proposals`, `get_outstanding_demand_and_shortages`) bound to a precomputed, immutable `MatchingContext` (no SQLAlchemy `Session` in tools, no PII/notes exposed, bounded by `AI_MAX_TOOL_CALLS=6`).
+- **Local Ollama Adapter (`backend/app/agents/ollama_adapter.py`):** Lazy-initialized `strands.models.ollama.OllamaModel` targeting `OLLAMA_HOST=http://127.0.0.1:11434`, `OLLAMA_MODEL_ID=qwen2.5:3b`, `AI_TIMEOUT_SECONDS=25.0`, `AI_MAX_TOKENS=800`, `AI_NUM_CTX=4096`, `AI_TEMPERATURE=0.1`, and `AI_ENABLED=false` by default (deterministic-only mode).
+- **Recommendation APIs (`backend/app/api/recommendations.py`):**
+  - `POST /api/recommendations/generate`: Generates `AiRecommendation` rows (`pending_review`) with truthful provenance (`strands_ollama`, `deterministic_fallback`, or `ai_disabled`). `regenerate=false` avoids duplicate `pending_review` rows; `regenerate=true` marks prior `pending_review` rows `superseded` while preserving reviewed rows.
+  - `GET /api/recommendations`: Lists recommendations newest-first (optional `?status=` filter).
+
 - **Outstanding Demand:** Requests with no outstanding quantities are excluded.
 - **Snapshot Limitation:** Concurrent database-level snapshot consistency is not guaranteed. Future approval must revalidate stock atomically.
 
@@ -119,4 +127,24 @@ DATABASE_URL can be overridden using backend/.env.
 SQLAlchemy create_all is for initial prototype schema creation only, not migrations.
 
 Local database files are excluded from Git. Use synthetic data only.
+
+
+## Phase 7-9 Verification Status
+
+- Automated regression suite: 55 tests passed.
+- Strands SDK imports and OllamaModel construction verified.
+- SQLite recommendation table and partial unique index verified.
+- Database integrity and foreign key checks passed.
+- Live recommendation generation, reuse, regeneration,
+  validation, and inventory safety verified with AI disabled.
+- Local qwen2.5:3b model is installed.
+- Real Ollama inference and Strands tool calling remain unverified
+  due to laptop thermal constraints.
+- Transport timeout is not a hard end-to-end agent deadline.
+- Tool-budget exception propagation through the actual SDK
+  execution loop remains unverified.
+- Simultaneous recommendation service execution remains unverified.
+- AI_ENABLED=false remains the safe default.
+- Deterministic recommendations must not be represented as
+  successful AI-generated recommendations.
 

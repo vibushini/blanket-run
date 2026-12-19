@@ -1,4 +1,4 @@
-﻿# Blanket Run — Coordinator API Contract (Frontend Handoff)
+# Blanket Run — Coordinator API Contract (Frontend Handoff)
 
 > **Status:** Proposed `[Awaiting Frontend Confirmation]`  
 > **Scope:** Demo-only, no authentication/RBAC, trusted local environment (`127.0.0.1`) only.
@@ -12,10 +12,14 @@
   Returns lot-level verified inventory (`id`, `donation_id`, `item_type`, `condition`, `city`, `locality`, `verified_qty`, `reserved_qty`, `distributed_qty`, `available_qty`).
 
 ## 2. Recommendation Generation & Listing
-- **`POST /api/recommendations/generate`** -> `200 OK`
-  Triggers on-demand AI (Strands + Ollama) or `deterministic_fallback` recommendation generation for open requests against `available_qty`. Never mutates inventory.
-- **`GET /api/recommendations`** -> `200 OK`
-  Lists generated `AiRecommendation` records (`id`, `request_id`, `source`, `model_name`, `recommended_urgency`, `priority_score`, `proposed_items`, `rationale`, `status`, `created_at`).
+- **`POST /api/recommendations/generate`** -> `200 OK` | `409 Conflict` | `422 Unprocessable Entity`
+  - Request body: `{ "request_ids": ["..."] | null, "regenerate": false }` (`extra="forbid"`, max 20 `request_ids`; default batch limit is `AI_MAX_REQUESTS_PER_RUN=10` top-ranked requests).
+  - Response: `{ "generated_count": 1, "reused_count": 0, "superseded_count": 0, "source": "ai_disabled" | "deterministic_fallback" | "strands_ollama" | "existing_only" | "mixed", "model_name": null | "qwen2.5:3b", "fallback_reason": "...", "snapshot_at": "...", "recommendations": [...] }`.
+  - **Regeneration & Concurrency Policy:** With `regenerate=false`, existing `pending_review` rows are reused without invoking AI. With `regenerate=true`, prior `pending_review` rows are marked `superseded`; reviewed rows (`approved`, `modified`, `rejected`) are always preserved. A SQLite partial unique index (`uq_ai_rec_pending_request`) enforces at most one `pending_review` row per `request_id`.
+- **`GET /api/recommendations`** -> `200 OK` (optional `?status=` filter, ordered `created_at DESC, id DESC`)
+  - Lists `AiRecommendationRead` records (`id`, `request_id`, `source`, `model_name`, `tools_invoked`, `declared_urgency`, `recommended_urgency`, `priority_score`, `priority_rank`, `match_status`, `proposed_items`, `rationale`, `status`, `snapshot_at`, `created_at`).
+  - **Frontend Mapping Note (`origin/feature/frontend`):** Backend `source` (`strands_ollama`, `deterministic_fallback`, `ai_disabled`) maps to frontend `backend_ai` / `deterministic_mock`; `status` (`pending_review`, `approved`, `rejected`) maps to `pending` / `accepted` / `rejected`; `match_status` (`full`, `partial`, `unavailable`) maps to `fully_matched` / `partially_matched` / `no_verified_match`.
+  - **Phase 10 Requirement:** Recommendations are advisory proposals only. Phase 10 `approve` must atomically revalidate live `InventoryLot.available_qty` and remaining `outstanding_qty` inside `BEGIN IMMEDIATE`.
 
 ## 3. Recommendation Approval & Rejection (Human-in-the-Loop)
 - **`POST /api/recommendations/{rec_id}/approve`** -> `200 OK` | `404` | `409 Conflict`
