@@ -22,7 +22,8 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { distributionService } from '../../services/distributionService'
 import { donationService } from '../../services/donationService'
-import { buildInventorySummary } from '../../services/inventoryService'
+import { inventoryService } from '../../services/inventoryService'
+import type { InventorySummary } from '../../types/inventory'
 import { recommendationService } from '../../services/recommendationService'
 import { reliefService } from '../../services/reliefService'
 import type { Distribution } from '../../types/distribution'
@@ -68,6 +69,7 @@ interface LoadedWorkspaceData {
   requests: ReliefRequest[]
   donations: Donation[]
   distributions: Distribution[]
+  inventorySummary: InventorySummary
 }
 
 export function AiRecommendationsPage() {
@@ -105,8 +107,9 @@ export function AiRecommendationsPage() {
       reliefService.getReliefRequests(),
       donationService.getDonations(),
       distributionService.getDistributions(),
+      inventoryService.getInventorySummary(),
     ])
-      .then(([batchResult, requests, donations, distributions]) => {
+      .then(([batchResult, requests, donations, distributions, invSummary]) => {
         if (!mountedRef.current || currentSeq !== sequenceRef.current) {
           return
         }
@@ -116,6 +119,7 @@ export function AiRecommendationsPage() {
           requests,
           donations,
           distributions,
+          inventorySummary: invSummary,
         })
         setLoadError(null)
       })
@@ -152,12 +156,13 @@ export function AiRecommendationsPage() {
     setActionError(null)
 
     try {
-      const [batchResult, requests, donations, distributions] =
+      const [batchResult, requests, donations, distributions, invSummary] =
         await Promise.all([
           recommendationService.getRecommendations(),
           reliefService.getReliefRequests(),
           donationService.getDonations(),
           distributionService.getDistributions(),
+          inventoryService.getInventorySummary(),
         ])
 
       if (!mountedRef.current || currentSeq !== sequenceRef.current) {
@@ -170,6 +175,7 @@ export function AiRecommendationsPage() {
         requests,
         donations,
         distributions,
+        inventorySummary: invSummary,
       })
       setLoadError(null)
     } catch (error) {
@@ -190,7 +196,7 @@ export function AiRecommendationsPage() {
     }
   }
 
-  async function handleGenerateRecommendations() {
+  async function handleGenerateRecommendations(regenerate = false) {
     if (isGenerating || inFlightRef.current || isReviewing) {
       return
     }
@@ -202,12 +208,13 @@ export function AiRecommendationsPage() {
     setActionSuccess(null)
 
     try {
-      const [batchResult, requests, donations, distributions] =
+      const [batchResult, requests, donations, distributions, invSummary] =
         await Promise.all([
-          recommendationService.generateRecommendations(),
+          recommendationService.generateRecommendations(regenerate),
           reliefService.getReliefRequests(),
           donationService.getDonations(),
           distributionService.getDistributions(),
+          inventoryService.getInventorySummary(),
         ])
 
       if (!mountedRef.current || currentSeq !== sequenceRef.current) {
@@ -220,12 +227,13 @@ export function AiRecommendationsPage() {
         requests,
         donations,
         distributions,
+        inventorySummary: invSummary,
       })
       setLoadError(null)
 
       if (batchResult.created_count === 0 && batchResult.superseded_count === 0) {
         setActionSuccess(
-          'Source requests and verified inventory are unchanged; no duplicate recommendations were created.',
+          'Existing recommendations were reused. Use Regenerate Recommendations to recompute matches.',
         )
       } else {
         const parts = [
@@ -291,7 +299,7 @@ export function AiRecommendationsPage() {
       )
 
       setReviewSuccess(
-        `Recommendation ${updated.id} marked as ${REVIEW_STATUS_LABEL[updated.review_status]}. No inventory has been reserved or dispatched.`,
+        `Recommendation ${updated.id} marked as ${REVIEW_STATUS_LABEL[updated.review_status]}. Review recorded by the backend. Refresh data to see current inventory and allocation status.`,
       )
     } catch (error) {
       if (!mountedRef.current) {
@@ -319,10 +327,27 @@ export function AiRecommendationsPage() {
   }, [workspaceData])
 
   const inventorySummary = useMemo(() => {
-    return buildInventorySummary(
-      workspaceData?.donations ?? [],
-      workspaceData?.distributions ?? [],
-    )
+    if (workspaceData) {
+      return workspaceData.inventorySummary
+    }
+    return {
+      categories: [],
+      totals: {
+        totalStoredDonations: 0,
+        pledgedDonationCount: 0,
+        receivedDonationCount: 0,
+        verifiedDonationCount: 0,
+        allocatedDonationCount: 0,
+        cancelledDonationCount: 0,
+        totalPledgedUnits: 0,
+        totalReceivedUnverifiedUnits: 0,
+        totalVerifiedAvailableUnits: 0,
+        totalAllocatedUnits: 0,
+        totalDispatchedUnits: 0,
+        totalDeliveredUnits: 0,
+      },
+      donationConsumption: {},
+    } satisfies InventorySummary
   }, [workspaceData])
 
   const shortageSummary = useMemo(() => {
@@ -333,7 +358,18 @@ export function AiRecommendationsPage() {
       workspaceData.recommendations,
       workspaceData.donations,
       workspaceData.distributions,
-    )
+    ).map((item) => {
+      const category = workspaceData.inventorySummary.categories.find(
+        (cat) => cat.itemType === item.item_type,
+      )
+
+      return {
+        ...item,
+        verified_available_units: category?.verifiedAvailableUnits ?? 0,
+        pledged_unverified_units: category?.pledgedUnits ?? 0,
+        received_unverified_units: category?.receivedUnverifiedUnits ?? 0,
+      }
+    })
   }, [workspaceData])
 
   const summaryMetrics = useMemo<RecommendationSummaryMetrics>(() => {
@@ -461,6 +497,13 @@ export function AiRecommendationsPage() {
           </Button>
           <Button
             variant="outline"
+            onClick={() => void handleGenerateRecommendations(true)}
+            disabled={isInitialLoading || isGenerating || isRefreshing || isReviewing}
+          >
+            Regenerate Recommendations
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => void handleRefresh()}
             disabled={isInitialLoading || isRefreshing || isGenerating}
             aria-busy={isRefreshing}
@@ -513,7 +556,14 @@ export function AiRecommendationsPage() {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => void handleRefresh()}
+              onClick={() => void handleGenerateRecommendations(true)}
+            disabled={isInitialLoading || isGenerating || isRefreshing || isReviewing}
+          >
+            Regenerate Recommendations
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => void handleRefresh()}
             >
               Retry
             </Button>
@@ -541,7 +591,14 @@ export function AiRecommendationsPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void handleRefresh()}
+              onClick={() => void handleGenerateRecommendations(true)}
+            disabled={isInitialLoading || isGenerating || isRefreshing || isReviewing}
+          >
+            Regenerate Recommendations
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => void handleRefresh()}
               disabled={isRefreshing}
             >
               Retry Refresh
@@ -612,7 +669,7 @@ export function AiRecommendationsPage() {
               variant="primary"
               size="sm"
               disabled={isGenerating}
-              onClick={() => void handleGenerateRecommendations()}
+              onClick={() => void handleGenerateRecommendations(true)}
             >
               Regenerate Now
             </Button>
@@ -1004,14 +1061,14 @@ export function AiRecommendationsPage() {
                       <div
                         role="status"
                         className={`flex items-start gap-2.5 rounded-control border p-3 text-xs ${
-                          liveReqStatus !== 'approved'
+                          !['submitted', 'in_review', 'approved', 'dispatched'].includes(liveReqStatus)
                             ? 'border-red-200 bg-red-50 text-red-950'
                             : 'border-amber-300 bg-amber-50 text-amber-950'
                         }`}
                       >
                         <AlertTriangle
                           className={`mt-0.5 h-4 w-4 shrink-0 ${
-                            liveReqStatus !== 'approved'
+                            !['submitted', 'in_review', 'approved', 'dispatched'].includes(liveReqStatus)
                               ? 'text-danger'
                               : 'text-amber-700'
                           }`}
@@ -1019,7 +1076,7 @@ export function AiRecommendationsPage() {
                         />
                         <div className="space-y-0.5">
                           <p className="font-semibold">
-                            {liveReqStatus !== 'approved'
+                            {!['submitted', 'in_review', 'approved', 'dispatched'].includes(liveReqStatus)
                               ? `Currently Ineligible (Request is ${REQUEST_STATUS_LABEL[liveReqStatus]}) — Stale Recommendation`
                               : 'Stale Recommendation — Revalidation Required'}
                           </p>
@@ -1030,7 +1087,7 @@ export function AiRecommendationsPage() {
                           </p>
                         </div>
                       </div>
-                    ) : liveReqStatus !== 'approved' ? (
+                    ) : !['submitted', 'in_review', 'approved', 'dispatched'].includes(liveReqStatus) ? (
                       <div className="flex items-start gap-2.5 rounded-control border border-orange-200 bg-cream p-3 text-xs text-slate-800">
                         <Info
                           className="mt-0.5 h-4 w-4 shrink-0 text-primary-hover"
@@ -1044,7 +1101,7 @@ export function AiRecommendationsPage() {
                           <span className="font-semibold">
                             {REQUEST_STATUS_LABEL[liveReqStatus]}
                           </span>
-                          . Approve the request and regenerate recommendations
+                          . Review the request status and regenerate recommendations
                           before accepting.
                         </p>
                       </div>
@@ -1089,9 +1146,9 @@ export function AiRecommendationsPage() {
                         Generated {formatDisplayDateTime(rec.generated_at)} •{' '}
                         {rec.total_matched_units} of {rec.total_requested_units}{' '}
                         resource units matched
-                        {liveReqStatus !== 'approved' &&
+                        {!['submitted', 'in_review', 'approved', 'dispatched'].includes(liveReqStatus) &&
                         rec.review_status === 'pending'
-                          ? ' • Informational only (request not approved)'
+                          ? ' • Informational only (request not eligible)'
                           : ''}
                       </p>
 
@@ -1127,12 +1184,7 @@ export function AiRecommendationsPage() {
                   Responsible AI &amp; Human Oversight Policy
                 </p>
                 <p>
-                  This demonstration engine uses deterministic rules (approved
-                  requests before unapproved requests; self-reported critical to
-                  low urgency; older requests first) rather than AI inference.
-                  Accepting a recommendation records coordinator agreement only
-                  — it does not reserve inventory, allocate donations, or
-                  dispatch supplies.
+                  This local demonstration uses backend resource matching with human oversight. Accepting a valid recommendation reserves verified inventory and creates an allocation. Dispatch and delivery are separate coordinator actions.
                 </p>
               </div>
             </div>

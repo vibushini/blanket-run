@@ -15,10 +15,10 @@ import {
   applyEffectiveRequestStatuses,
   getEffectiveRequestState,
 } from '../utils/allocationLedger'
-import { readStoredDistributionsStrict } from './distributionStorage'
+import { distributionService } from './distributionService'
 import { donationService } from './donationService'
 import type { DonationService } from './donationService'
-import { buildInventorySummary } from './inventoryService'
+import { buildInventorySummary, inventoryService } from './inventoryService'
 import { reliefService } from './reliefService'
 import type { ReliefService } from './reliefService'
 
@@ -244,17 +244,45 @@ export function buildDashboardSummary(
 export function createDashboardService(
   reliefSvc: ReliefService = reliefService,
   donationSvc: DonationService = donationService,
-  getDistributions: () => Promise<Distribution[]> | Distribution[] = readStoredDistributionsStrict,
+  getDistributions: () => Promise<Distribution[]> | Distribution[] = () =>
+    distributionService.getDistributions(),
 ): DashboardService {
   return {
     async getDashboardSummary(): Promise<DashboardSummary> {
-      const [requests, donations, distributions] = await Promise.all([
+      const [requests, donations, distributions, invSummary] = await Promise.all([
         reliefSvc.getReliefRequests(),
         donationSvc.getDonations(),
         Promise.resolve(getDistributions()),
+        inventoryService.getInventorySummary(),
       ])
 
-      return buildDashboardSummary(requests, donations, distributions)
+      const summary = buildDashboardSummary(requests, donations, distributions)
+      const invByType = new Map(invSummary.categories.map((c) => [c.itemType, c]))
+      const resourceComparison = summary.resourceComparison.map((item) => {
+        const cat = invByType.get(item.itemType)
+        if (!cat) return item
+        return {
+          ...item,
+          pledgedQuantity: cat.verifiedAvailableUnits,
+          pledgedUnits: cat.pledgedUnits,
+          receivedUnverifiedUnits: cat.receivedUnverifiedUnits,
+          verifiedAvailableUnits: cat.verifiedAvailableUnits,
+          shortfall: Math.max(0, item.requestedQuantity - cat.verifiedAvailableUnits),
+          surplus: Math.max(0, cat.verifiedAvailableUnits - item.requestedQuantity),
+        }
+      })
+
+      return {
+        ...summary,
+        kpis: {
+          ...summary.kpis,
+          totalPledgedQuantity: invSummary.totals.totalVerifiedAvailableUnits,
+          allocatedUnits: invSummary.totals.totalAllocatedUnits,
+          dispatchedUnits: invSummary.totals.totalDispatchedUnits,
+          deliveredUnits: invSummary.totals.totalDeliveredUnits,
+        },
+        resourceComparison,
+      }
     },
   }
 }

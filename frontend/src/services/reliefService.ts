@@ -7,9 +7,9 @@ import type {
   UrgencyLevel,
 } from '../types/relief'
 
-import { getEffectiveRequestState } from '../utils/allocationLedger'
+import { apiClient } from './apiClient'
 import { isValidRequestTransition } from '../utils/statusTransitions'
-import { readStoredDistributionsStrict } from './distributionStorage'
+
 
 /**
  * Service contract for relief requests.
@@ -193,7 +193,7 @@ function delay(ms: number): Promise<void> {
   })
 }
 
-const localMockReliefService: ReliefService = {
+export const localMockReliefService: ReliefService = {
   async createReliefRequest(
     payload: CreateReliefRequestPayload,
   ): Promise<ReliefRequest> {
@@ -248,18 +248,10 @@ const localMockReliefService: ReliefService = {
     }
 
     const current = existing[targetIndex]
-    const distributions = readStoredDistributionsStrict()
-    const effective = getEffectiveRequestState(current, distributions)
 
-    if (effective.activeDistribution) {
+    if (!isValidRequestTransition(current.status, nextStatus)) {
       throw new ReliefServiceError(
-        `Relief request "${id}" has an active distribution (${effective.activeDistribution.id}, status "${effective.activeDistribution.status}"). Cancel the pre-dispatch distribution first before changing request status.`,
-      )
-    }
-
-    if (!isValidRequestTransition(effective.effectiveStatus, nextStatus)) {
-      throw new ReliefServiceError(
-        `Status transition from "${effective.effectiveStatus}" to "${nextStatus}" is not permitted.`,
+        `Status transition from "${current.status}" to "${nextStatus}" is not permitted.`,
       )
     }
 
@@ -278,7 +270,19 @@ const localMockReliefService: ReliefService = {
   },
 }
 
-export const reliefService: ReliefService = localMockReliefService
+export const httpReliefService: ReliefService = {
+  createReliefRequest(payload: CreateReliefRequestPayload): Promise<ReliefRequest> {
+    return apiClient.post<ReliefRequest>('/requests', payload)
+  },
+  getReliefRequests(): Promise<ReliefRequest[]> {
+    return apiClient.get<ReliefRequest[]>('/requests')
+  },
+  updateReliefRequestStatus(id: string, status: RequestStatus): Promise<ReliefRequest> {
+    return apiClient.patch<ReliefRequest>(`/requests/${id}/status`, { status })
+  },
+}
+
+export const reliefService: ReliefService = httpReliefService
 
 export function createReliefRequest(
   payload: CreateReliefRequestPayload,

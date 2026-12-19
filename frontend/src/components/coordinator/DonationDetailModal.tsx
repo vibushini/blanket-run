@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react'
+import type { VerifiedItemInput } from '../../services/donationService'
 import type { Donation, DonationStatus } from '../../types/donation'
 import {
   AVAILABILITY_LABEL,
@@ -22,7 +23,11 @@ export interface DonationDetailModalProps {
   updateError: string | null
   updateSuccess: string | null
   onClose: () => void
-  onUpdateStatus: (id: string, nextStatus: DonationStatus) => Promise<void>
+  onUpdateStatus: (
+    id: string,
+    nextStatus: DonationStatus,
+    verifiedItems?: VerifiedItemInput[],
+  ) => Promise<void>
 }
 
 export function DonationDetailModal({
@@ -35,6 +40,10 @@ export function DonationDetailModal({
 }: DonationDetailModalProps) {
   const [pendingConfirmStatus, setPendingConfirmStatus] =
     useState<DonationStatus | null>(null)
+  const [verifiedQuantities, setVerifiedQuantities] = useState<Record<string, number>>({})
+  const [verificationInputError, setVerificationInputError] = useState<string | null>(null)
+
+
 
   if (!donation) {
     return null
@@ -55,6 +64,29 @@ export function DonationDetailModal({
       return
     }
     const targetStatus = pendingConfirmStatus
+    if (targetStatus === 'verified') {
+      const items: VerifiedItemInput[] = []
+      let totalVerified = 0
+      for (const item of donation.items) {
+        const qty = verifiedQuantities[item.item_type] ?? 0
+        if (!Number.isInteger(qty) || qty < 0 || qty > item.quantity) {
+          setVerificationInputError(
+            `Verified quantity for ${ITEM_LABEL_BY_TYPE[item.item_type]} must be an integer between 0 and ${item.quantity}.`,
+          )
+          return
+        }
+        totalVerified += qty
+        items.push({ item_type: item.item_type, quantity_verified: qty })
+      }
+      if (totalVerified <= 0) {
+        setVerificationInputError('At least one resource must have a positive verified quantity.')
+        return
+      }
+      setVerificationInputError(null)
+      setPendingConfirmStatus(null)
+      await onUpdateStatus(donation.id, targetStatus, items)
+      return
+    }
     setPendingConfirmStatus(null)
     await onUpdateStatus(donation.id, targetStatus)
   }
@@ -78,16 +110,61 @@ export function DonationDetailModal({
                 {pendingConfirmStatus === 'received'
                   ? 'Confirm marking donation as Received?'
                   : pendingConfirmStatus === 'verified'
-                    ? 'Confirm complete donation verification?'
+                    ? 'Enter physical verified quantities'
                     : 'Confirm pledge cancellation?'}
               </p>
               <p className="text-xs leading-relaxed text-slate-700">
                 {pendingConfirmStatus === 'received'
-                  ? 'Marks this synthetic pledge as received in local demonstration storage (still unverified and excluded from verified available inventory).'
+                  ? 'Marks this synthetic pledge as received in the local backend (still unverified and excluded from available inventory).'
                   : pendingConfirmStatus === 'verified'
-                    ? 'Verification confirms the complete recorded donation quantities and condition. If actual quantities or condition differ, do not verify—partial receipt and reconciliation are not supported yet.'
-                    : 'Cancelling marks this pledge as cancelled and excludes it from active supply. The record remains stored.'}
+                    ? 'Confirm the actual physical quantities received. Partial verification is supported; at least one item must be positive.'
+                    : 'Cancelling marks this pledge as cancelled and excludes it from active supply.'}
               </p>
+              {pendingConfirmStatus === 'verified' ? (
+                <div className="space-y-2 rounded-control border border-slate-200 bg-white p-3">
+                  {donation.items.map((item) => (
+                    <div
+                      key={item.item_type}
+                      className="flex items-center justify-between gap-3 text-xs"
+                    >
+                      <span className="font-medium text-navy">
+                        {ITEM_LABEL_BY_TYPE[item.item_type]} (Pledged: {item.quantity})
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={item.quantity}
+                        step={1}
+                        aria-label={`Verified quantity for ${ITEM_LABEL_BY_TYPE[item.item_type]}`}
+                        value={verifiedQuantities[item.item_type] ?? 0}
+                        onChange={(e) => {
+                          const val = Number(e.target.value)
+                          setVerifiedQuantities((prev) => ({
+                            ...prev,
+                            [item.item_type]: Number.isNaN(val) ? 0 : val,
+                          }))
+                          setVerificationInputError(null)
+                        }}
+                        className="w-24 rounded-control border border-slate-300 px-2 py-1 text-right font-mono text-xs text-navy"
+                      />
+                    </div>
+                  ))}
+                  <div className="flex justify-between border-t border-slate-200 pt-2 text-xs font-semibold text-navy">
+                    <span>Total Verified</span>
+                    <span>
+                      {donation.items.reduce(
+                        (sum, item) => sum + (verifiedQuantities[item.item_type] ?? 0),
+                        0,
+                      )}
+                    </span>
+                  </div>
+                  {verificationInputError ? (
+                    <p className="text-xs font-medium text-red-700">
+                      {verificationInputError}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant={
@@ -102,7 +179,7 @@ export function DonationDetailModal({
                     : pendingConfirmStatus === 'received'
                       ? 'Confirm Received'
                       : pendingConfirmStatus === 'verified'
-                        ? 'Confirm Complete Verification'
+                        ? 'Confirm Verification'
                         : 'Confirm Cancellation'}
                 </Button>
                 <Button
@@ -133,9 +210,17 @@ export function DonationDetailModal({
                     variant="primary"
                     size="sm"
                     disabled={isUpdating}
-                    onClick={() => setPendingConfirmStatus('verified')}
+                    onClick={() => {
+                      const initial: Record<string, number> = {}
+                      for (const item of donation.items) {
+                        initial[item.item_type] = 0
+                      }
+                      setVerifiedQuantities(initial)
+                      setVerificationInputError(null)
+                      setPendingConfirmStatus('verified')
+                    }}
                   >
-                    Verify Complete Pledge
+                    Verify Physical Quantities
                   </Button>
                 ) : null}
                 {allowedTransitions.includes('cancelled') ? (
@@ -150,7 +235,7 @@ export function DonationDetailModal({
                 ) : null}
                 {allowedTransitions.length === 0 ? (
                   <span className="text-xs text-muted">
-                    No Phase 5E manual transitions available from{' '}
+                    No manual transitions available from{' '}
                     <span className="font-semibold">
                       {DONATION_STATUS_LABEL[donation.status]}
                     </span>
@@ -292,10 +377,7 @@ export function DonationDetailModal({
             aria-hidden="true"
           />
           <p>
-            A pledged donation is not confirmed inventory. Only complete pledges
-            marked <span className="font-semibold">Verified</span> appear in
-            verified available inventory, and browser-local verification does
-            not represent real physical stock.
+            A pledged donation is not confirmed inventory. Only physically verified quantities recorded in the local backend contribute to inventory. Reserved and distributed quantities are excluded from available stock.
           </p>
         </div>
       </div>

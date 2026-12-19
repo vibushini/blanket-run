@@ -38,7 +38,7 @@ export function RequestDetailModal({
   onUpdateStatus,
 }: RequestDetailModalProps) {
   const [pendingConfirmStatus, setPendingConfirmStatus] =
-    useState<RequestStatus | null>(null)
+    useState<'cancelled' | null>(null)
 
   if (!request) {
     return null
@@ -47,7 +47,9 @@ export function RequestDetailModal({
   const hasActiveAllocation = Boolean(activeDistribution)
   const allowedTransitions = hasActiveAllocation
     ? []
-    : getAllowedRequestTransitions(request)
+    : getAllowedRequestTransitions(request).filter(
+        (s) => s === 'in_review' || s === 'cancelled',
+      )
 
   function handleClose() {
     if (isUpdating) {
@@ -57,11 +59,11 @@ export function RequestDetailModal({
     onClose()
   }
 
-  async function handleActionClick(nextStatus: RequestStatus) {
+  async function handleActionClick(nextStatus: 'in_review' | 'cancelled') {
     if (isUpdating) {
       return
     }
-    if (nextStatus === 'approved' || nextStatus === 'cancelled') {
+    if (nextStatus === 'cancelled') {
       setPendingConfirmStatus(nextStatus)
       return
     }
@@ -94,29 +96,21 @@ export function RequestDetailModal({
               className="space-y-3 rounded-control border border-orange-300 bg-cream p-3.5 text-sm"
             >
               <p className="font-semibold text-navy">
-                {pendingConfirmStatus === 'approved'
-                  ? 'Confirm request approval?'
-                  : 'Confirm request cancellation?'}
+                Confirm request cancellation?
               </p>
               <p className="text-xs leading-relaxed text-slate-700">
-                {pendingConfirmStatus === 'approved'
-                  ? 'Approval records coordinator review in local demo storage. It does not automatically allocate inventory or guarantee assistance.'
-                  : 'Cancelling marks this request as cancelled and excludes it from active demand. The record remains stored for audit visibility.'}
+                Cancelling marks this request as cancelled and excludes it from active demand. The record remains stored for audit visibility.
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button
-                  variant={
-                    pendingConfirmStatus === 'cancelled' ? 'danger' : 'primary'
-                  }
+                  variant="danger"
                   size="sm"
                   disabled={isUpdating}
                   onClick={() => void handleConfirmTransition()}
                 >
                   {isUpdating
                     ? 'Updating...'
-                    : pendingConfirmStatus === 'approved'
-                      ? 'Confirm Approval'
-                      : 'Confirm Cancellation'}
+                    : 'Confirm Cancellation'}
                 </Button>
                 <Button
                   variant="outline"
@@ -139,16 +133,6 @@ export function RequestDetailModal({
                     onClick={() => void handleActionClick('in_review')}
                   >
                     {isUpdating ? 'Updating...' : 'Mark In Review'}
-                  </Button>
-                ) : null}
-                {allowedTransitions.includes('approved') ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={isUpdating}
-                    onClick={() => void handleActionClick('approved')}
-                  >
-                    Approve Request
                   </Button>
                 ) : null}
                 {allowedTransitions.includes('cancelled') ? (
@@ -305,9 +289,7 @@ export function RequestDetailModal({
             aria-hidden="true"
           />
           <p>
-            Urgency shown here is self-reported by the requester. Automated AI
-            assessment is not connected in this phase, and dispatch/completion
-            transitions are reserved for Phase 5G.
+            Urgency shown here is self-reported by the requester. Approval requires human review of a recommendation. Allocation, dispatch and completion are managed through the backend workflow.
           </p>
         </div>
       </div>

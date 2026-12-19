@@ -1,3 +1,4 @@
+import { apiClient } from './apiClient'
 import type { Distribution } from '../types/distribution'
 import type { Donation } from '../types/donation'
 import type {
@@ -208,4 +209,103 @@ export function createInventoryService(
   }
 }
 
-export const inventoryService: InventoryService = createInventoryService()
+interface BackendCategoryInventory {
+  item_type: ResourceItemType
+  pledged_qty: number
+  received_unverified_qty: number
+  verified_qty: number
+  reserved_qty: number
+  distributed_qty: number
+  available_qty: number
+}
+
+interface BackendInventorySummary {
+  categories: BackendCategoryInventory[]
+  totals: {
+    pledged_qty: number
+    received_unverified_qty: number
+    verified_qty: number
+    reserved_qty: number
+    distributed_qty: number
+    available_qty: number
+  }
+  donation_status_counts?: Record<string, number>
+}
+
+export const httpInventoryService: InventoryService = {
+  async getInventorySummary(): Promise<InventorySummary> {
+    const [data, dists, plans] = await Promise.all([
+      apiClient.get<BackendInventorySummary>('/inventory'),
+      apiClient.get<{ allocation_plan_id: string; status: string }[]>('/distributions'),
+      apiClient.get<{ id: string; items: { item_type: ResourceItemType; quantity: number }[] }[]>(
+        '/allocations',
+      ),
+    ])
+    const inTransitPlanIds = new Set(
+      dists.filter((d) => d.status === 'in_transit').map((d) => d.allocation_plan_id),
+    )
+    const dispatchedByType = new Map<ResourceItemType, number>()
+    for (const plan of plans) {
+      if (!inTransitPlanIds.has(plan.id)) continue
+      for (const item of plan.items) {
+        dispatchedByType.set(
+          item.item_type,
+          (dispatchedByType.get(item.item_type) ?? 0) + item.quantity,
+        )
+      }
+    }
+
+    const optionByType = new Map(
+      RESOURCE_ITEM_OPTIONS.map((opt) => [opt.value, opt]),
+    )
+    let totalDispatchedUnits = 0
+    const categories = data.categories.map((cat) => {
+      const opt = optionByType.get(cat.item_type)
+      const dispatchedUnits = dispatchedByType.get(cat.item_type) ?? 0
+      totalDispatchedUnits += dispatchedUnits
+      return {
+        itemType: cat.item_type,
+        label: opt?.label ?? cat.item_type,
+        description: opt?.description ?? '',
+        pledgedUnits: cat.pledged_qty,
+        receivedUnverifiedUnits: cat.received_unverified_qty,
+        verifiedAvailableUnits: cat.available_qty,
+        allocatedUnits: Math.max(0, cat.reserved_qty - dispatchedUnits),
+        dispatchedUnits,
+        deliveredUnits: cat.distributed_qty,
+      }
+    })
+    const counts = data.donation_status_counts ?? {}
+    const pledgedDonationCount = counts.pledged ?? 0
+    const receivedDonationCount = counts.received ?? 0
+    const verifiedDonationCount = counts.verified ?? 0
+    const allocatedDonationCount = counts.allocated ?? 0
+    const cancelledDonationCount = counts.cancelled ?? 0
+
+    return {
+      categories,
+      totals: {
+        totalStoredDonations:
+          pledgedDonationCount +
+          receivedDonationCount +
+          verifiedDonationCount +
+          allocatedDonationCount +
+          cancelledDonationCount,
+        pledgedDonationCount,
+        receivedDonationCount,
+        verifiedDonationCount,
+        allocatedDonationCount,
+        cancelledDonationCount,
+        totalPledgedUnits: data.totals.pledged_qty,
+        totalReceivedUnverifiedUnits: data.totals.received_unverified_qty,
+        totalVerifiedAvailableUnits: data.totals.available_qty,
+        totalAllocatedUnits: Math.max(0, data.totals.reserved_qty - totalDispatchedUnits),
+        totalDispatchedUnits,
+        totalDeliveredUnits: data.totals.distributed_qty,
+      },
+      donationConsumption: {},
+    }
+  },
+}
+
+export const inventoryService: InventoryService = httpInventoryService

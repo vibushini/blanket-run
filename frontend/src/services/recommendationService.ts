@@ -39,7 +39,7 @@ import type { ReliefService } from './reliefService'
  */
 export interface RecommendationService {
   getRecommendations(): Promise<RecommendationBatchResult>
-  generateRecommendations(): Promise<RecommendationBatchResult>
+  generateRecommendations(regenerate?: boolean): Promise<RecommendationBatchResult>
   reviewRecommendation(
     id: string,
     decision: Exclude<RecommendationReviewStatus, 'pending'>,
@@ -612,8 +612,10 @@ export function createRecommendationService(
   }
 }
 
+import { httpRecommendationService } from './httpAdapters'
+
 export const recommendationService: RecommendationService =
-  createRecommendationService()
+  httpRecommendationService
 
 export function getRecommendations(): Promise<RecommendationBatchResult> {
   return recommendationService.getRecommendations()

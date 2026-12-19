@@ -9,6 +9,7 @@ import type {
 } from '../types/donation'
 import type { ResourceItemType } from '../types/relief'
 
+import { apiClient } from './apiClient'
 import { isValidDonationTransition } from '../utils/statusTransitions'
 
 /**
@@ -19,10 +20,19 @@ import { isValidDonationTransition } from '../utils/statusTransitions'
  * - getDonations() -> GET /api/donations
  * - updateDonationStatus(id, status) -> PATCH /api/donations/{id}/status
  */
+export interface VerifiedItemInput {
+  item_type: ResourceItemType
+  quantity_verified: number
+}
+
 export interface DonationService {
   createDonation(payload: CreateDonationPayload): Promise<Donation>
   getDonations(): Promise<Donation[]>
-  updateDonationStatus(id: string, status: DonationStatus): Promise<Donation>
+  updateDonationStatus(
+    id: string,
+    status: DonationStatus,
+    verifiedItems?: VerifiedItemInput[],
+  ): Promise<Donation>
 }
 
 export class DonationServiceError extends Error {
@@ -200,7 +210,7 @@ function delay(ms: number): Promise<void> {
   })
 }
 
-const localMockDonationService: DonationService = {
+export const localMockDonationService: DonationService = {
   async createDonation(payload: CreateDonationPayload): Promise<Donation> {
     await delay(150)
 
@@ -274,7 +284,47 @@ const localMockDonationService: DonationService = {
   },
 }
 
-export const donationService: DonationService = localMockDonationService
+export interface VerifiedItemInput {
+  item_type: ResourceItemType
+  quantity_verified: number
+}
+
+export const httpDonationService: DonationService & {
+  verifyDonation(id: string, verifiedItems: VerifiedItemInput[]): Promise<Donation>
+} = {
+  createDonation(payload: CreateDonationPayload): Promise<Donation> {
+    return apiClient.post<Donation>('/donations', payload)
+  },
+  getDonations(): Promise<Donation[]> {
+    return apiClient.get<Donation[]>('/donations')
+  },
+  async updateDonationStatus(
+    id: string,
+    status: DonationStatus,
+    verifiedItems?: VerifiedItemInput[],
+  ): Promise<Donation> {
+    if (status === 'verified') {
+      if (!verifiedItems || verifiedItems.length === 0) {
+        throw new DonationServiceError(
+          'Explicit verified_items quantities are required to verify a donation.',
+        )
+      }
+      return apiClient.patch<Donation>(`/donations/${id}/status`, {
+        status: 'verified',
+        verified_items: verifiedItems,
+      })
+    }
+    return apiClient.patch<Donation>(`/donations/${id}/status`, { status })
+  },
+  verifyDonation(id: string, verifiedItems: VerifiedItemInput[]): Promise<Donation> {
+    return apiClient.patch<Donation>(`/donations/${id}/status`, {
+      status: 'verified',
+      verified_items: verifiedItems,
+    })
+  },
+}
+
+export const donationService: DonationService = httpDonationService
 
 export function createDonation(
   payload: CreateDonationPayload,
@@ -289,6 +339,7 @@ export function getDonations(): Promise<Donation[]> {
 export function updateDonationStatus(
   id: string,
   status: DonationStatus,
+  verifiedItems?: VerifiedItemInput[],
 ): Promise<Donation> {
-  return donationService.updateDonationStatus(id, status)
+  return donationService.updateDonationStatus(id, status, verifiedItems)
 }

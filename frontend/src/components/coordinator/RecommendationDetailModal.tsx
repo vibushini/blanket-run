@@ -61,12 +61,12 @@ export function RecommendationDetailModal({
 
   const effectiveRequestStatus =
     currentRequestStatus ?? recommendation.request_status_at_generation
-  const isApprovedRequest = effectiveRequestStatus === 'approved'
+  const isEligibleRequest = ['submitted', 'in_review', 'approved', 'dispatched'].includes(effectiveRequestStatus)
   const isPendingReview = recommendation.review_status === 'pending'
   const canAccept =
     isPendingReview &&
     !recommendation.is_stale &&
-    isApprovedRequest &&
+    isEligibleRequest &&
     recommendation.total_matched_units > 0
 
   function handleClose() {
@@ -116,7 +116,7 @@ export function RecommendationDetailModal({
               </p>
               <p className="text-xs leading-relaxed text-slate-700">
                 {pendingDecision === 'accepted'
-                  ? 'Accepting records coordinator agreement with this proposed plan in local demo storage. It does NOT reserve inventory, mark donations allocated, dispatch supplies, or guarantee delivery (allocation and dispatch belong to Phase 5G).'
+                  ? 'Accepting this plan authorizes the backend to validate and reserve verified inventory and create an allocation. Dispatch and delivery require separate coordinator actions.'
                   : 'Rejecting records your human decision and keeps this item in review history without modifying the request or donations.'}
               </p>
 
@@ -247,20 +247,20 @@ export function RecommendationDetailModal({
           <div
             role="alert"
             className={`flex items-start gap-2.5 rounded-control border p-3.5 text-sm ${
-              !isApprovedRequest
+              !isEligibleRequest
                 ? 'border-red-300 bg-red-50 text-red-950'
                 : 'border-amber-300 bg-amber-50 text-amber-950'
             }`}
           >
             <AlertTriangle
               className={`mt-0.5 h-4 w-4 shrink-0 ${
-                !isApprovedRequest ? 'text-danger' : 'text-amber-700'
+                !isEligibleRequest ? 'text-danger' : 'text-amber-700'
               }`}
               aria-hidden="true"
             />
             <div className="space-y-1">
               <p className="font-semibold">
-                {!isApprovedRequest
+                {!isEligibleRequest
                   ? `Currently Ineligible (Request is ${REQUEST_STATUS_LABEL[effectiveRequestStatus]}) — Stale Recommendation`
                   : 'Stale Recommendation — Revalidation Required'}
               </p>
@@ -274,7 +274,7 @@ export function RecommendationDetailModal({
           </div>
         ) : null}
 
-        {isPendingReview && !recommendation.is_stale && !isApprovedRequest ? (
+        {isPendingReview && !recommendation.is_stale && !isEligibleRequest ? (
           <div
             role="alert"
             className="flex items-start gap-2.5 rounded-control border border-orange-300 bg-cream p-3.5 text-xs text-slate-800"
@@ -293,8 +293,8 @@ export function RecommendationDetailModal({
                 <span className="font-semibold">
                   {REQUEST_STATUS_LABEL[effectiveRequestStatus]}
                 </span>
-                . Approve the request in Relief Requests Management and
-                regenerate recommendations before accepting.
+                . This request is not eligible for allocation. Review its status and
+                regenerate recommendations if appropriate.
               </p>
             </div>
           </div>

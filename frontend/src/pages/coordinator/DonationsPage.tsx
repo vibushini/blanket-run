@@ -17,10 +17,9 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { sumItemQuantities } from '../../services/dashboardService'
-import { distributionService } from '../../services/distributionService'
-import { donationService } from '../../services/donationService'
-import { buildInventorySummary } from '../../services/inventoryService'
-import type { Distribution } from '../../types/distribution'
+import { donationService, type VerifiedItemInput } from '../../services/donationService'
+import { inventoryService } from '../../services/inventoryService'
+import type { InventorySummary } from '../../types/inventory'
 import type {
   Donation,
   DonationAvailability,
@@ -62,7 +61,7 @@ export function DonationsPage() {
   const filterIdPrefix = useId()
 
   const [donations, setDonations] = useState<Donation[] | null>(null)
-  const [distributions, setDistributions] = useState<Distribution[]>([])
+  const [inventorySummary, setInventorySummary] = useState<InventorySummary | null>(null)
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null)
   const [isInitialLoading, setIsInitialLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -90,14 +89,14 @@ export function DonationsPage() {
 
     Promise.all([
       donationService.getDonations(),
-      distributionService.getDistributions(),
+      inventoryService.getInventorySummary(),
     ])
-      .then(([records, distRecords]) => {
+      .then(([records, invSummary]) => {
         if (!mountedRef.current || currentSeq !== sequenceRef.current) {
           return
         }
         setDonations(records)
-        setDistributions(distRecords)
+        setInventorySummary(invSummary)
         setLastRefreshedAt(new Date().toISOString())
         setLoadError(null)
       })
@@ -133,15 +132,15 @@ export function DonationsPage() {
     setIsRefreshing(true)
 
     try {
-      const [records, distRecords] = await Promise.all([
+      const [records, invSummary] = await Promise.all([
         donationService.getDonations(),
-        distributionService.getDistributions(),
+        inventoryService.getInventorySummary(),
       ])
       if (!mountedRef.current || currentSeq !== sequenceRef.current) {
         return
       }
       setDonations(records)
-      setDistributions(distRecords)
+      setInventorySummary(invSummary)
       setLastRefreshedAt(new Date().toISOString())
       setLoadError(null)
     } catch (error) {
@@ -162,7 +161,11 @@ export function DonationsPage() {
     }
   }
 
-  async function handleUpdateStatus(id: string, nextStatus: DonationStatus) {
+  async function handleUpdateStatus(
+    id: string,
+    nextStatus: DonationStatus,
+    verifiedItems?: VerifiedItemInput[],
+  ) {
     if (isUpdatingStatus) {
       return
     }
@@ -172,7 +175,11 @@ export function DonationsPage() {
     setUpdateSuccess(null)
 
     try {
-      const updated = await donationService.updateDonationStatus(id, nextStatus)
+      const updated = await donationService.updateDonationStatus(
+        id,
+        nextStatus,
+        verifiedItems,
+      )
       if (!mountedRef.current) {
         return
       }
@@ -184,6 +191,18 @@ export function DonationsPage() {
       setUpdateSuccess(
         `Donation ${updated.id} status updated to ${DONATION_STATUS_LABEL[updated.status]}.`,
       )
+      try {
+        const refreshedInv = await inventoryService.getInventorySummary()
+        if (mountedRef.current) {
+          setInventorySummary(refreshedInv)
+        }
+      } catch {
+        if (mountedRef.current) {
+          setUpdateSuccess(
+            `Donation ${updated.id} updated to ${DONATION_STATUS_LABEL[updated.status]}, but inventory refresh failed. Please refresh the page.`,
+          )
+        }
+      }
     } catch (error) {
       if (!mountedRef.current) {
         return
@@ -200,10 +219,24 @@ export function DonationsPage() {
     }
   }
 
-  const inventory = useMemo(
-    () => buildInventorySummary(donations ?? [], distributions),
-    [donations, distributions],
-  )
+  const inventory = inventorySummary ?? {
+    categories: [],
+    totals: {
+      totalStoredDonations: 0,
+      pledgedDonationCount: 0,
+      receivedDonationCount: 0,
+      verifiedDonationCount: 0,
+      allocatedDonationCount: 0,
+      cancelledDonationCount: 0,
+      totalPledgedUnits: 0,
+      totalReceivedUnverifiedUnits: 0,
+      totalVerifiedAvailableUnits: 0,
+      totalAllocatedUnits: 0,
+      totalDispatchedUnits: 0,
+      totalDeliveredUnits: 0,
+    },
+    donationConsumption: {},
+  }
 
   const filteredDonations = useMemo(() => {
     if (!donations) {

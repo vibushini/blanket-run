@@ -515,5 +515,7 @@ export function createDistributionService(
   }
 }
 
+import { httpDistributionService } from './httpAdapters'
+
 export const distributionService: DistributionService =
-  createDistributionService()
+  httpDistributionService
