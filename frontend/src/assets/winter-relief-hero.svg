@@ -1,0 +1,164 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 480 380"
+  fill="none"
+>
+  <!-- Soft cream backdrop frame -->
+  <rect
+    x="12"
+    y="12"
+    width="456"
+    height="356"
+    rx="24"
+    fill="#FFFFFF"
+    stroke="#E2E8F0"
+    stroke-width="2"
+  />
+  <rect x="28" y="28" width="424" height="324" rx="18" fill="#FFF7ED" />
+
+  <!-- Subtle coordination route lines connecting community, hub, and delivery -->
+  <path
+    d="M124 128C168 128 192 178 240 178C288 178 312 128 356 128"
+    stroke="#FDBA74"
+    stroke-width="3"
+    stroke-dasharray="6 6"
+    stroke-linecap="round"
+  />
+  <path
+    d="M148 258C188 258 206 218 240 218C274 218 292 258 332 258"
+    stroke="#CBD5E1"
+    stroke-width="3"
+    stroke-dasharray="6 6"
+    stroke-linecap="round"
+  />
+
+  <!-- Left card: Community / Warm Essentials (Folded Blankets) -->
+  <rect
+    x="56"
+    y="78"
+    width="120"
+    height="96"
+    rx="14"
+    fill="#FFFFFF"
+    stroke="#FED7AA"
+    stroke-width="2"
+  />
+  <!-- Folded blanket stack -->
+  <rect x="82" y="102" width="68" height="16" rx="6" fill="#EA580C" />
+  <rect x="82" y="122" width="68" height="16" rx="6" fill="#FB923C" />
+  <rect x="82" y="142" width="68" height="14" rx="6" fill="#0F172A" />
+  <circle cx="92" cy="110" r="2.5" fill="#FFF7ED" />
+  <circle cx="92" cy="130" r="2.5" fill="#FFF7ED" />
+
+  <!-- Right card: Donor / Shelter Hub -->
+  <rect
+    x="304"
+    y="78"
+    width="120"
+    height="96"
+    rx="14"
+    fill="#FFFFFF"
+    stroke="#E2E8F0"
+    stroke-width="2"
+  />
+  <!-- Simple shelter roof & heart -->
+  <path
+    d="M332 124L364 98L396 124"
+    stroke="#0F172A"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M342 122V152H386V122"
+    stroke="#0F172A"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M364 146C364 146 353 139 353 131C353 127.7 355.6 125 358.8 125C361 125 362.9 126.2 364 128C365.1 126.2 367 125 369.2 125C372.4 125 375 127.7 375 131C375 139 364 146 364 146Z"
+    fill="#EA580C"
+  />
+
+  <!-- Center coordination hub emblem (Midnight Navy + Primary Orange) -->
+  <circle cx="240" cy="194" r="46" fill="#0F172A" />
+  <circle
+    cx="240"
+    cy="194"
+    r="38"
+    fill="#0F172A"
+    stroke="#EA580C"
+    stroke-width="3"
+  />
+  <!-- Heart inside center hub -->
+  <path
+    d="M240 214C240 214 218 200.4 218 184C218 177.4 223.3 172 229.9 172C234 172 237.7 174.1 240 177.5C242.3 174.1 246 172 250.1 172C256.7 172 262 177.4 262 184C262 200.4 240 214 240 214Z"
+    fill="#EA580C"
+  />
+  <path
+    d="M229 190.5L234.5 185C236 183.5 238.4 183.5 239.9 185L243 188.1M251 190.5L244.5 184C243.2 182.7 241.1 182.7 239.8 184L235.5 188.3C234.3 189.5 234.3 191.4 235.5 192.6C236.7 193.8 238.6 193.8 239.8 192.6L242.5 189.9"
+    stroke="#FFF7ED"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Bottom left pill: Human-reviewed -->
+  <rect
+    x="56"
+    y="236"
+    width="136"
+    height="64"
+    rx="14"
+    fill="#FFFFFF"
+    stroke="#E2E8F0"
+    stroke-width="2"
+  />
+  <circle cx="84" cy="268" r="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+  <path
+    d="M78 268L82 272L90 264"
+    stroke="#059669"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <rect x="108" y="256" width="64" height="8" rx="4" fill="#0F172A" />
+  <rect x="108" y="272" width="48" height="7" rx="3.5" fill="#94A3B8" />
+
+  <!-- Bottom right pill: Coordinated dispatch -->
+  <rect
+    x="288"
+    y="236"
+    width="136"
+    height="64"
+    rx="14"
+    fill="#FFFFFF"
+    stroke="#E2E8F0"
+    stroke-width="2"
+  />
+  <circle cx="316" cy="268" r="14" fill="#FFF7ED" stroke="#EA580C" stroke-width="2" />
+  <path
+    d="M310 268H322M318 263L323 268L318 273"
+    stroke="#EA580C"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <rect x="340" y="256" width="64" height="8" rx="4" fill="#0F172A" />
+  <rect x="340" y="272" width="52" height="7" rx="3.5" fill="#94A3B8" />
+
+  <!-- Small winter star accents -->
+  <path
+    d="M240 52V64M234 58H246"
+    stroke="#EA580C"
+    stroke-width="2.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M240 316V328M234 322H246"
+    stroke="#64748B"
+    stroke-width="2.5"
+    stroke-linecap="round"
+  />
+</svg>
