@@ -1,6 +1,6 @@
 # Blanket Run — Testing & Verification Report
 
-> **Note:** The results below record previously executed automated tests, manual browser checks, and API/database verification on branch `integration/full-stack` (checkpoint `37c0d08`). They were not re-executed during this documentation session.
+> **Note:** Latest frontend validation (`e7ce827` — full-height sticky coordinator sidebar and updated FastAPI/SQLite UI terminology): ESLint passed (0 errors, 0 warnings), TypeScript & Vite production build passed, `apiAdapters.test.ts` passed (exit code 0), and `git diff --check` passed. The backend, E2E, and database results below are historical records on `integration/full-stack` and were not re-executed after the frontend cleanup.
 
 ## 1. Automated Regression Summary
 - **Backend (`.\.venv\Scripts\python.exe -m pytest backend/tests -q`):** 65 passed in 16.22 seconds (isolated temporary SQLite databases, `AI_ENABLED=false`).

@@ -2,7 +2,7 @@
 
 ## 1. High-Level Architecture
 
-Blanket Run is a local-first full-stack prototype. The React frontend communicates with the FastAPI backend over `/api/*` via the Vite development proxy (`http://127.0.0.1:8000`). The deterministic matching path is verified; the optional AWS Strands Agents SDK + local Ollama (`qwen2.5:3b`) path is implemented behind `AI_ENABLED=false` and remains unverified in live inference.
+Blanket Run is a local-first full-stack prototype. The React frontend communicates with the FastAPI backend over `/api/*` via the Vite development proxy (`http://127.0.0.1:8000`). The deterministic matching path is verified; the optional AWS Strands Agents SDK + local Ollama (`qwen2.5:3b`) path is disabled by default and can be enabled with `AI_ENABLED=true`. A successful live execution has been reported by a team member; original evidence review is pending.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
     SVC --> ORM[SQLAlchemy 2 ORM]
     ORM --> DB[(SQLite: WAL + FK)]
     SVC -.->|AI_ENABLED=true optional| STRANDS[Strands Agents SDK + Read-Only Tools]
-    STRANDS -.->|Unverified live inference| OLLAMA[Local Ollama qwen2.5:3b]
+    STRANDS -.->|Optional local inference| OLLAMA[Local Ollama qwen2.5:3b]
 ```
 
 ## 2. Core Architectural Guarantees

@@ -92,7 +92,7 @@ flowchart LR
     SVC --> ORM[SQLAlchemy 2 ORM]
     ORM --> DB[(SQLite: WAL + FK)]
     SVC -.->|AI_ENABLED=true optional| STRANDS[AWS Strands Agents SDK + 4 Read-Only Tools]
-    STRANDS -.->|Unverified live inference| OLLAMA[Local Ollama qwen2.5:3b]
+    STRANDS -.->|Optional local inference| OLLAMA[Local Ollama qwen2.5:3b]
 ```
 
 ---
@@ -102,7 +102,7 @@ flowchart LR
 Blanket Run integrates **AWS Strands Agents SDK (`1.70.0`)** with local **Ollama (`qwen2.5:3b`)** (`AI_ENABLED=false` by default):
 - **Four Read-Only `@tool` Functions:** `get_eligible_requests_summary`, `get_available_inventory_summary`, `get_deterministic_matching_proposals`, and `get_outstanding_demand_and_shortages`, all bound to a precomputed `MatchingContext` snapshot exposing selected matching summaries.
 - **Deterministic Authority & Fallback:** Deterministic matching remains authoritative for all quantities, lot IDs, and priority rankings. Any timeout, unavailable Ollama instance, or schema mismatch triggers `deterministic_fallback`.
-- **Live Strands agent inference and tool execution verification are pending.**
+- **Live Strands + Ollama Verification:** A successful live Strands + Ollama execution has been reported by a team member, though the original evidence has not yet been independently reviewed in this documentation.
 
 ---
 
@@ -142,7 +142,9 @@ Actual application screenshots and demo footage will be added before final submi
 
 ## Verified Engineering Results
 
-> Historical synthetic prototype testing results recorded on `integration/full-stack` (not newly executed during this documentation update):
+- **Latest Frontend Validation (`e7ce827`):** ESLint passed (0 errors, 0 warnings), TypeScript & Vite production build passed, `apiAdapters.test.ts` passed (exit code `0`), and `git diff --check` passed (full-height sticky coordinator sidebar and updated FastAPI/SQLite UI terminology).
+
+> Historical synthetic prototype testing results recorded on `integration/full-stack` (not newly executed after the frontend cleanup):
 
 - **Backend Automated Regression:** 65 tests passed in 16.22s (`pytest` on isolated temporary SQLite databases, `AI_ENABLED=false`).
 - **Frontend Verification:** ESLint passed, TypeScript & Vite production build passed, and `apiAdapters.test.ts` passed (exit code `0`).
@@ -215,7 +217,7 @@ blanket-run/
 
 ## Current Limitations and Future Scope
 
-- **Limitations:** Local-first hackathon prototype with synthetic data only; no production authentication or RBAC; `AI_ENABLED=false` for verified integration tests; live Strands + Ollama inference and simultaneous concurrency remain unverified; no AWS cloud deployment; some frontend labels still reference local/mock wording and simplify `superseded` recommendations to `rejected`.
+- **Limitations:** Local-first hackathon prototype with synthetic data only; no production authentication or RBAC; `AI_ENABLED=false` for verified integration tests; live Strands + Ollama execution has been reported but original evidence review is pending; simultaneous concurrency remains unverified; no AWS cloud deployment; frontend labels group AI-disabled and deterministic-fallback results under deterministic matching and simplify `superseded` recommendations to `rejected`.
 - **Future Scope:** Live Strands + Ollama tool-calling verification, coordinator authentication/RBAC, multi-hub geographic routing, and optional cloud deployment.
 
 ## Team Contributions
@@ -225,11 +227,11 @@ blanket-run/
 
 ## AI-Assisted Development Disclosure
 
-ChatGPT and Google Antigravity were used for development assistance, planning, debugging, code review, and documentation. Claude is planned for demo video preparation.
+ChatGPT and Google Antigravity were used for planning, development assistance, debugging, code review, and documentation. Claude was used for demo video production and editing assistance.
 
 ## Demo Video
 
-Demo video — final production and upload pending.
+Final video refinement and YouTube upload are pending.
 
 ---
 

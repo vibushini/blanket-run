@@ -45,7 +45,7 @@ Blanket Run implements an optional agentic advisory layer using **AWS Strands Ag
 
 These read-only tools expose selected matching summaries and enforce a configured per-run tool-call budget (`ToolBudgetExceededError`). They do not directly mutate database state. Deterministic matching remains authoritative for all proposed quantities, lot IDs, and priority rankings, and the system automatically falls back to deterministic recommendations when AI is disabled, unavailable, or times out.
 
-> **Verification Status:** Live Strands agent inference and tool execution verification are pending.
+> **Verification Status:** A successful live Strands + Ollama execution has been reported by a team member, though the original evidence has not yet been independently reviewed in this documentation.
 
 ---
 
@@ -99,7 +99,7 @@ By preventing phantom inventory from pledged-only donations and enforcing atomic
 
 ## 11. Current Limitations and Future Scope
 
-- **Current Limitations:** Local-first hackathon prototype with synthetic data only; no production authentication or RBAC; `AI_ENABLED=false` for verified integration tests; live Strands + Ollama inference and simultaneous multi-user concurrency remain unverified; no AWS cloud deployment; some frontend labels still reference local/mock wording and simplify `superseded` recommendations to `rejected`.
+- **Current Limitations:** Local-first hackathon prototype with synthetic data only; no production authentication or RBAC; `AI_ENABLED=false` for verified integration tests; live Strands + Ollama execution has been reported but original evidence review is pending; simultaneous multi-user concurrency remains unverified; no AWS cloud deployment; frontend labels group AI-disabled and deterministic-fallback results under deterministic matching and simplify `superseded` recommendations to `rejected`.
 - **Future Scope:** Live Strands + Ollama tool-calling verification, coordinator authentication/RBAC, multi-hub geographic distance routing, and optional cloud deployment (e.g., Amazon Bedrock) if required.
 
 ---
@@ -113,7 +113,7 @@ By preventing phantom inventory from pledged-only donations and enforcing atomic
 
 ## 13. AI-Assisted Development Disclosure
 
-ChatGPT and Google Antigravity were used for development assistance, planning, debugging, code review, and documentation. Claude is planned for demo video preparation.
+ChatGPT and Google Antigravity were used for planning, development assistance, debugging, code review, and documentation. Claude was used for demo video production and editing assistance.
 
 ---
 
@@ -126,4 +126,4 @@ Blanket Run delivers a verified, local-first winter relief coordination prototyp
 ## 15. Repository and Demo Video Links
 
 - **GitHub Repository:** `https://github.com/vibushini/blanket-run` *(currently private)*
-- **Demo Video:** Pending final recording and YouTube upload.
+- **Demo Video:** Final video refinement and YouTube upload are pending.
