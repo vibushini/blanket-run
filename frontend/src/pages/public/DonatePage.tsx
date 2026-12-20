@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { DonationForm } from '../../components/donation/DonationForm'
 import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
+import { IS_PUBLIC_SANDBOX } from '../../config/publicDemo'
 
 export function DonatePage() {
   return (
@@ -69,8 +70,11 @@ export function DonatePage() {
             </h2>
             <ul className="space-y-2.5 text-sm leading-relaxed text-slate-700">
               <li>
-                • Your synthetic pledge is stored locally in this browser with
-                an initial{' '}
+                • Your synthetic pledge is{' '}
+                {IS_PUBLIC_SANDBOX
+                  ? 'saved in your private, temporary server-side FastAPI/SQLite sandbox'
+                  : 'saved to the local FastAPI/SQLite backend'}{' '}
+                with an initial{' '}
                 <span className="font-mono text-xs font-semibold text-navy">
                   pledged
                 </span>{' '}
@@ -81,8 +85,8 @@ export function DonatePage() {
                 not automatically marked as received, verified, or distributed.
               </li>
               <li>
-                • When backend APIs are integrated, pledges will route to
-                coordinators for verification and hub intake.
+                • Pledges route to the coordinator workflow for physical
+                verification and hub intake.
               </li>
             </ul>
           </Card>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ReliefRequestForm } from '../../components/relief/ReliefRequestForm'
 import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
+import { IS_PUBLIC_SANDBOX } from '../../config/publicDemo'
 
 export function RequestReliefPage() {
   return (
@@ -69,8 +70,11 @@ export function RequestReliefPage() {
             </h2>
             <ul className="space-y-2.5 text-sm leading-relaxed text-slate-700">
               <li>
-                • Your synthetic request is saved to the local FastAPI/SQLite
-                backend with an initial{' '}
+                • Your synthetic request is saved to{' '}
+                {IS_PUBLIC_SANDBOX
+                  ? 'your private, temporary sandbox on the FastAPI/SQLite backend'
+                  : 'the local FastAPI/SQLite backend'}{' '}
+                with an initial{' '}
                 <span className="font-mono text-xs font-semibold text-navy">
                   submitted
                 </span>{' '}

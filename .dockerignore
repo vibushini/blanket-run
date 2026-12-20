@@ -6,6 +6,7 @@
 **/*.db
 **/*.db-wal
 **/*.db-shm
+**/*.sqlite3*
 backend/data/
 **/__pycache__/
 **/.pytest_cache/

@@ -1,5 +1,9 @@
 import { useId, useState } from 'react'
-import { IS_PUBLIC_DEMO } from '../../config/publicDemo'
+import {
+  IS_PUBLIC_DEMO,
+  IS_PUBLIC_SANDBOX,
+  SANDBOX_FICTIONAL_DATA_NOTICE,
+} from '../../config/publicDemo'
 import type { FormEvent } from 'react'
 import { AlertCircle, CheckCircle2, Info, RotateCcw } from 'lucide-react'
 import { donationService } from '../../services/donationService'
@@ -207,11 +211,11 @@ export function DonationForm({
             Demonstration donation pledge recorded
           </h2>
           <p className="text-sm leading-relaxed text-slate-700">
-            This synthetic donation pledge exists only in your browser&apos;s
-            local backend database. Physical resources have not been
-            received, no real coordinator, beneficiary, or delivery service has
-            been notified, and no AI matching, backend processing, or AWS
-            integration has occurred.
+            This synthetic donation pledge has been saved to your private,
+            temporary server-side FastAPI/SQLite sandbox (or local backend
+            database). Physical resources have not been received or verified
+            yet, live AI inference is disabled, and no real coordinator,
+            beneficiary, or delivery service is notified.
           </p>
         </div>
 
@@ -339,6 +343,14 @@ export function DonationForm({
         aria-busy={isSubmitting}
         className="space-y-8"
       >
+        {IS_PUBLIC_SANDBOX ? (
+          <div
+            role="note"
+            className="rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-medium text-navy"
+          >
+            {SANDBOX_FICTIONAL_DATA_NOTICE}
+          </div>
+        ) : null}
         {submitError ? (
           <div
             role="alert"
@@ -908,7 +920,9 @@ export function DonationForm({
           <p className="text-xs text-muted">
             {IS_PUBLIC_DEMO
               ? 'Public read-only demo: submissions are disabled and nothing you type is sent or stored.'
-              : (
+              : IS_PUBLIC_SANDBOX
+                ? 'Saved only in your private, temporary sandbox, which is deleted after an hour of inactivity or a server restart.'
+                : (
                   <>
             Demo pledges are stored locally in your browser as unverified
             offers.

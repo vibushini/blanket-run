@@ -81,6 +81,9 @@ def init_db(engine_override: Engine | None = None) -> None:
 
 def get_db() -> Generator[Session, None, None]:
     """FastAPI dependency yielding a database session with rollback on error."""
+    if settings.public_sandbox_mode:
+        # The sandbox replaces this dependency; never fall back to a shared writable database.
+        raise RuntimeError("Shared database access is disabled in PUBLIC_SANDBOX_MODE.")
     session_factory = get_session_factory()
     db = session_factory()
     try:

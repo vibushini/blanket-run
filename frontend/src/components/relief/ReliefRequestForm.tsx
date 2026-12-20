@@ -1,5 +1,9 @@
 import { useId, useState } from 'react'
-import { IS_PUBLIC_DEMO } from '../../config/publicDemo'
+import {
+  IS_PUBLIC_DEMO,
+  IS_PUBLIC_SANDBOX,
+  SANDBOX_FICTIONAL_DATA_NOTICE,
+} from '../../config/publicDemo'
 import type { FormEvent } from 'react'
 import { AlertCircle, CheckCircle2, Info, RotateCcw } from 'lucide-react'
 import { reliefService } from '../../services/reliefService'
@@ -193,10 +197,11 @@ export function ReliefRequestForm({
             Demonstration request recorded
           </h2>
           <p className="text-sm leading-relaxed text-slate-700">
-            This synthetic relief request has been saved only in your
-            browser&apos;s local storage for demonstration purposes. It has not
-            been transmitted to a live backend, AWS service, AI triage model, or
-            human relief coordinator.
+            This synthetic relief request has been saved to your private,
+            temporary server-side FastAPI/SQLite sandbox (or local backend
+            database). Live AI inference is disabled here—recommendations use
+            deterministic matching—and no real relief service is notified or
+            real-world delivery dispatched.
           </p>
         </div>
 
@@ -317,6 +322,14 @@ export function ReliefRequestForm({
         aria-busy={isSubmitting}
         className="space-y-8"
       >
+        {IS_PUBLIC_SANDBOX ? (
+          <div
+            role="note"
+            className="rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-medium text-navy"
+          >
+            {SANDBOX_FICTIONAL_DATA_NOTICE}
+          </div>
+        ) : null}
         {submitError ? (
           <div
             role="alert"
@@ -783,7 +796,9 @@ export function ReliefRequestForm({
           <p className="text-xs text-muted">
             {IS_PUBLIC_DEMO
               ? 'Public read-only demo: submissions are disabled and nothing you type is sent or stored.'
-              : (
+              : IS_PUBLIC_SANDBOX
+                ? 'Saved only in your private, temporary sandbox, which is deleted after an hour of inactivity or a server restart.'
+                : (
                   <>
             Records are stored locally in your browser via the demo service.
                   </>
