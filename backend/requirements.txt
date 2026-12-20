@@ -1,0 +1,12 @@
+# Core Phase 2 API & Testing Dependencies
+fastapi==0.168.3
+uvicorn==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+pytest==9.2.0
+httpx==0.29.0
+
+# Reserved for later phases (database & agentic AI)
+sqlalchemy==2.1.10
+strands-agents==1.70.0
+ollama==0.6.5
