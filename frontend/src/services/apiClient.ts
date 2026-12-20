@@ -1,3 +1,9 @@
+import {
+  IS_PUBLIC_DEMO,
+  PUBLIC_DEMO_READ_ONLY_CODE,
+  PUBLIC_DEMO_READ_ONLY_MESSAGE,
+} from '../config/publicDemo.ts'
+
 export class ApiError extends Error {
   status: number
   code?: string
@@ -46,6 +52,10 @@ async function request<T>(
   body?: unknown,
 ): Promise<T> {
   const url = path.startsWith('/api') ? path : `/api${path}`
+  if (IS_PUBLIC_DEMO && method !== 'GET') {
+    // Read-only public demo: nothing a visitor types is sent to the server.
+    throw new ApiError(PUBLIC_DEMO_READ_ONLY_MESSAGE, 403, PUBLIC_DEMO_READ_ONLY_CODE)
+  }
   let response: Response
   try {
     response = await fetch(url, {

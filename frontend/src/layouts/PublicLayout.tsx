@@ -2,10 +2,12 @@ import { Link, Outlet } from 'react-router-dom'
 import { Logo } from '../components/brand/Logo'
 import { PUBLIC_NAV_ITEMS } from '../components/navigation/navItems'
 import { PublicNavbar } from '../components/navigation/PublicNavbar'
+import { PublicDemoBanner } from '../components/public/PublicDemoBanner'
 
 export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col overflow-x-hidden bg-cream text-navy">
+      <PublicDemoBanner />
       <PublicNavbar />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">

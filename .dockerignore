@@ -1,0 +1,17 @@
+# Never ship local state, secrets, or build artefacts in the image
+.git
+**/.env
+**/.env.*
+!backend/.env.example
+**/*.db
+**/*.db-wal
+**/*.db-shm
+backend/data/
+**/__pycache__/
+**/.pytest_cache/
+.venv/
+**/.venv/
+frontend/node_modules/
+frontend/dist/
+docs/
+*.mp4

@@ -3,6 +3,7 @@ import { ArrowLeft, Menu } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { CoordinatorSidebar } from '../components/navigation/CoordinatorSidebar'
 import { COORDINATOR_NAV_ITEMS } from '../components/navigation/navItems'
+import { PublicDemoBanner } from '../components/public/PublicDemoBanner'
 import { Badge } from '../components/ui/Badge'
 
 export function CoordinatorLayout() {
@@ -22,6 +23,7 @@ export function CoordinatorLayout() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <PublicDemoBanner />
         <header className="sticky top-0 z-20 border-b border-border bg-surface">
           <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">

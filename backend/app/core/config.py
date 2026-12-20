@@ -1,7 +1,7 @@
 from pathlib import Path
 from urllib.parse import urlparse
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     ai_max_requests_per_run: int = Field(default=10, ge=1, le=20)
     ai_max_tool_calls: int = Field(default=6, ge=1, le=20)
 
+    # Public read-only demo deployment (all off by default; local behaviour unchanged)
+    public_demo_mode: bool = False
+    demo_seed_on_startup: bool = False
+    frontend_dist_dir: str | None = None
+
     @field_validator("ollama_host")
     @classmethod
     def validate_local_ollama_host(cls, value: str) -> str:
@@ -52,6 +57,15 @@ class Settings(BaseSettings):
                 "OLLAMA_HOST must use a local loopback address (127.0.0.1, localhost, or ::1)."
             )
         return value
+
+    @model_validator(mode="after")
+    def validate_public_demo_ai(self) -> "Settings":
+        if self.public_demo_mode and self.ai_enabled:
+            raise ValueError(
+                "PUBLIC_DEMO_MODE requires AI_ENABLED=false: the public demo uses deterministic "
+                "matching only. Run locally with AI_ENABLED=true for live Strands + Ollama."
+            )
+        return self
 
 
 settings = Settings()

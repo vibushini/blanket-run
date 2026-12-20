@@ -16,7 +16,7 @@ export function DonatePage() {
           >
             Demo Mode • Hackathon Prototype
           </Badge>
-          <Badge variant="neutral">Local Browser Storage Only</Badge>
+          <Badge variant="neutral">Synthetic Demo Data Only</Badge>
         </div>
 
         <h1

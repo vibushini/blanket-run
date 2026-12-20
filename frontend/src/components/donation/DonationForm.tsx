@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { IS_PUBLIC_DEMO } from '../../config/publicDemo'
 import type { FormEvent } from 'react'
 import { AlertCircle, CheckCircle2, Info, RotateCcw } from 'lucide-react'
 import { donationService } from '../../services/donationService'
@@ -905,14 +906,21 @@ export function DonationForm({
 
         <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted">
+            {IS_PUBLIC_DEMO
+              ? 'Public read-only demo: submissions are disabled and nothing you type is sent or stored.'
+              : (
+                  <>
             Demo pledges are stored locally in your browser as unverified
             offers.
+                  </>
+                )}
           </p>
           <Button
             type="submit"
             variant="primary"
             size="lg"
-            disabled={isSubmitting}
+            disabled={isSubmitting || IS_PUBLIC_DEMO}
+            title={IS_PUBLIC_DEMO ? 'Disabled in the public read-only demo' : undefined}
           >
             {isSubmitting
               ? 'Submitting Demo Pledge...'
