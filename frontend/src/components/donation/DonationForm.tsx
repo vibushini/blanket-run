@@ -194,7 +194,7 @@ export function DonationForm({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge variant="success">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Demo Pledge Saved Locally</span>
+            <span>Demo Pledge Recorded</span>
           </Badge>
           <span className="font-mono text-xs font-semibold text-muted">
             Ref: {submittedDonation.id}
@@ -207,7 +207,7 @@ export function DonationForm({
           </h2>
           <p className="text-sm leading-relaxed text-slate-700">
             This synthetic donation pledge exists only in your browser&apos;s
-            local demonstration storage. Physical resources have not been
+            local backend database. Physical resources have not been
             received, no real coordinator, beneficiary, or delivery service has
             been notified, and no AI matching, backend processing, or AWS
             integration has occurred.

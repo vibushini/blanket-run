@@ -67,7 +67,7 @@ export function QuickNavigation() {
         </h2>
         <p className="text-xs text-muted sm:text-sm">
           Navigate across all active coordinator workspace modules running on
-          browser-local demonstration storage.
+          local SQLite demonstration database.
         </p>
       </div>
 

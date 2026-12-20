@@ -281,7 +281,7 @@ export function RequestsPage() {
       >
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">Demo Mode • Local Browser Data</Badge>
+            <Badge variant="info">Local Prototype • FastAPI + SQLite</Badge>
             {lastRefreshedAt ? (
               <span className="text-xs text-muted">
                 Last refreshed:{' '}

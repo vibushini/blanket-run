@@ -69,19 +69,20 @@ export function RequestReliefPage() {
             </h2>
             <ul className="space-y-2.5 text-sm leading-relaxed text-slate-700">
               <li>
-                • In this frontend preview, your synthetic request is saved
-                locally in browser storage with an initial{' '}
+                • Your synthetic request is saved to the local FastAPI/SQLite
+                backend with an initial{' '}
                 <span className="font-mono text-xs font-semibold text-navy">
                   submitted
                 </span>{' '}
                 status.
               </li>
               <li>
-                • No live AWS, AI assessment, or coordinator dispatch occurs yet.
+                • Submitted requests enter the coordinator workflow for review,
+                deterministic matching, human approval, and distribution.
               </li>
               <li>
-                • Once backend integration is connected, submissions will route
-                to the coordinator review queue for human-approved matching.
+                • Local demonstration prototype only — no authentication or
+                automated emergency dispatch.
               </li>
             </ul>
           </Card>

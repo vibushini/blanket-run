@@ -144,7 +144,7 @@ export const REVIEW_STATUS_BADGE: Record<
 }
 
 export const RECOMMENDATION_SOURCE_LABEL: Record<RecommendationSource, string> = {
-  deterministic_mock: 'Deterministic Mock Engine',
+  deterministic_mock: 'Deterministic Matcher',
   backend_ai: 'Backend AI Service',
 }
 

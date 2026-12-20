@@ -118,7 +118,7 @@ export function CoordinatorOverviewPage() {
       >
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">Demo Mode • Local Browser Data</Badge>
+            <Badge variant="info">Local Prototype • FastAPI + SQLite</Badge>
             {summary ? (
               <span className="text-xs text-muted">
                 Last refreshed:{' '}
@@ -136,7 +136,7 @@ export function CoordinatorOverviewPage() {
             Coordinator Overview
           </h1>
           <p className="max-w-3xl text-sm leading-relaxed text-muted">
-            Operational overview aggregating browser-local demonstration relief
+            Operational overview aggregating local SQLite demonstration relief
             requests and donation pledges. Statistics are computed dynamically
             from stored records; backend, AWS, and AI services are not yet
             connected.

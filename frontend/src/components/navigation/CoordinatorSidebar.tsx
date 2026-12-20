@@ -29,8 +29,8 @@ export function CoordinatorSidebar({
   }, [mobileOpen, onClose])
 
   const navContent = (
-    <div className="flex h-full flex-col justify-between bg-navy text-white">
-      <div>
+    <div className="flex h-full flex-col bg-navy text-white">
+      <div className="flex-1 overflow-y-auto">
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <Link
             to="/coordinator"
@@ -103,8 +103,8 @@ export function CoordinatorSidebar({
 
   return (
     <>
-      <aside className="hidden w-68 shrink-0 border-r border-slate-800 lg:block">
-        <div className="sticky top-0 h-screen">{navContent}</div>
+      <aside className="hidden w-68 shrink-0 border-r border-slate-800 bg-navy lg:block">
+        <div className="sticky top-0 h-dvh">{navContent}</div>
       </aside>
 
       {mobileOpen ? (

@@ -458,7 +458,7 @@ export function AiRecommendationsPage() {
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Demo Recommendation Engine</span>
             </Badge>
-            <Badge variant="neutral">Real AI Integration Pending</Badge>
+            <Badge variant="neutral">Deterministic Matching • Optional Strands AI</Badge>
             {workspaceData?.lastGeneratedAt ? (
               <span className="text-xs text-muted">
                 Last generated:{' '}
@@ -476,10 +476,10 @@ export function AiRecommendationsPage() {
             AI-Assisted Matching &amp; Human Review
           </h1>
           <p className="max-w-3xl text-sm leading-relaxed text-muted">
-            Deterministic demonstration engine matching eligible relief requests
-            against verified inventory only. No live LLM inference, AWS Bedrock,
-            or Strands SDK integration is active yet; human coordinators retain
-            full review authority.
+            Deterministic backend services match eligible relief requests
+            against verified inventory and control all quantities. AWS Strands
+            Agents SDK optionally provides advisory recommendations through
+            local Ollama; human coordinators retain full review authority.
           </p>
         </div>
 

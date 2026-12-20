@@ -15,10 +15,10 @@ export function InventoryBreakdown({ inventory }: InventoryBreakdownProps) {
             Resource Inventory Breakdown
           </h2>
           <p className="text-xs leading-relaxed text-muted sm:text-sm">
-            Mutually exclusive unit counts derived from donation statuses and
-            the distribution allocation ledger. Cancelled pledges and cancelled
-            distributions are excluded from active consumption. Browser-local
-            verification does not represent real physical stock.
+            Mutually exclusive unit counts from the local FastAPI/SQLite
+            backend. Cancelled pledges and cancelled distributions are excluded,
+            and only verified, unreserved physical inventory is available for
+            allocation.
           </p>
         </div>
         <Badge variant="neutral">Mutually Exclusive Buckets</Badge>

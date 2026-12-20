@@ -275,7 +275,7 @@ export function DonationsPage() {
       >
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">Demo Mode • Local Browser Data</Badge>
+            <Badge variant="info">Local Prototype • FastAPI + SQLite</Badge>
             {lastRefreshedAt ? (
               <span className="text-xs text-muted">
                 Last refreshed:{' '}
@@ -295,7 +295,7 @@ export function DonationsPage() {
           <p className="max-w-3xl text-sm leading-relaxed text-muted">
             Track synthetic donation pledges, mark complete receipts, verify
             unallocated items, and inspect mutually exclusive status buckets.
-            Browser-local verification does not represent real physical stock.
+            Pledged and received donations are excluded until physically verified.
           </p>
         </div>
 

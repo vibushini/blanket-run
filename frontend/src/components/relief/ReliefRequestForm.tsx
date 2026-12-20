@@ -180,7 +180,7 @@ export function ReliefRequestForm({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge variant="success">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Demo Request Saved Locally</span>
+            <span>Demo Request Recorded</span>
           </Badge>
           <span className="font-mono text-xs font-semibold text-muted">
             Ref: {submittedRecord.id}

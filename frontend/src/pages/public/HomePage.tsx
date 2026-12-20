@@ -262,14 +262,14 @@ export function HomePage() {
               <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
                 Blanket Run&apos;s planned agentic AI layer is designed to
                 assist coordinators—never to independently decide who receives
-                relief. Backend services and AI model integrations are currently
-                pending; the capabilities below reflect the platform&apos;s
-                intended design.
+                relief. Deterministic matching and human-in-the-loop approval
+                run against local SQLite inventory, with optional AWS Strands
+                Agents SDK + local Ollama advisory support.
               </p>
             </div>
 
             <span className="inline-flex w-fit items-center rounded-pill border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-200">
-              Prototype Status • Backend Integration Pending
+              Local-first Full-stack Prototype
             </span>
           </div>
 

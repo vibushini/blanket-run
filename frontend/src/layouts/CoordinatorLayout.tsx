@@ -15,7 +15,7 @@ export function CoordinatorLayout() {
   )
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-dashboard text-navy">
+    <div className="flex min-h-dvh overflow-x-clip bg-dashboard text-navy">
       <CoordinatorSidebar
         mobileOpen={mobileSidebarOpen}
         onClose={() => setOpenPath(null)}
