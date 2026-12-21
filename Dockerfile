@@ -25,7 +25,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     SANDBOX_DIR=/tmp/blanket_run_sandboxes \
     FRONTEND_DIST_DIR=/app/frontend/dist \
     DATABASE_URL=sqlite:////tmp/blanket_run_unused_shared.db \
-    SANDBOX_CLIENT_IP_SOURCE=forwarded_first
+    SANDBOX_CLIENT_IP_SOURCE=forwarded_rightmost \
+    SANDBOX_TRUSTED_PROXY_HOPS=1
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt

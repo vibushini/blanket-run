@@ -53,12 +53,10 @@ function parseFastApiError(status: number, body: unknown): ApiError {
 // Interactive sandbox: only GET /api/sandbox/session issues the HttpOnly session cookie.
 // Every request waits for this single call so parallel page loads share one sandbox.
 let sandboxReady: Promise<void> | null = null
-let sandboxGeneration = 0
 
 export function ensureSandboxSession(): Promise<void> {
   if (!IS_PUBLIC_SANDBOX) return Promise.resolve()
   if (!sandboxReady) {
-    sandboxGeneration += 1
     sandboxReady = fetch('/api/sandbox/session', { credentials: 'same-origin', cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) {
@@ -80,19 +78,10 @@ function networkErrorMessage(): string {
     : 'Unable to reach the Blanket Run backend server. Please ensure it is running on http://127.0.0.1:8000.'
 }
 
-function forgetExpiredSandbox(generation: number): void {
-  // Several parallel reads can report the same expiry; only the first one for the current
-  // sandbox clears it, so they all share one replacement session instead of creating several.
-  if (generation === sandboxGeneration) {
-    sandboxReady = null
-  }
-}
-
 async function request<T>(
   method: 'GET' | 'POST' | 'PATCH',
   path: string,
   body?: unknown,
-  isRetry = false,
 ): Promise<T> {
   const url = path.startsWith('/api') ? path : `/api${path}`
   if (IS_PUBLIC_DEMO && method !== 'GET') {
@@ -100,10 +89,8 @@ async function request<T>(
     throw new ApiError(PUBLIC_DEMO_READ_ONLY_MESSAGE, 403, PUBLIC_DEMO_READ_ONLY_CODE)
   }
   let response: Response
-  let generation: number
   try {
     await ensureSandboxSession()
-    generation = sandboxGeneration
     response = await fetch(url, {
       method,
       credentials: 'same-origin',
@@ -130,14 +117,8 @@ async function request<T>(
   if (!response.ok) {
     const apiError = parseFastApiError(response.status, parsed)
     if (IS_PUBLIC_SANDBOX && apiError.code === SANDBOX_SESSION_EXPIRED_CODE) {
-      forgetExpiredSandbox(generation)
-      // Always tell the visitor: earlier sandbox changes are gone.
+      // Tell the visitor their sandbox expired without silently creating a replacement.
       window.dispatchEvent(new Event(SANDBOX_EXPIRED_EVENT))
-      if (method === 'GET' && !isRetry) {
-        // Reads are safe to repeat once against a fresh sandbox. Changes are never retried
-        // automatically: the visitor sees the expiry notice and decides what to do.
-        return request<T>(method, path, body, true)
-      }
     }
     throw apiError
   }
